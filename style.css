@@ -69,7 +69,11 @@ h1 span { color: #82b4ff; }
 .hidden { display: none !important; }
 .avatar-wrap { margin: 0 auto 15px; }
 .user-avatar { width: 62px; height: 62px; border: 2px solid rgba(130, 180, 255, .7); border-radius: 50%; object-fit: cover; background: #23344d; }
-.user-email { margin: 7px 0 20px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.user-email { margin: 7px 0 16px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.role-status { margin: 0 0 15px; padding: 11px 13px; border: 1px solid rgba(137, 169, 211, .2); border-radius: 10px; color: #c5d4e8; background: rgba(5, 12, 23, .3); font-size: 12px; line-height: 1.5; }
+.role-status.is-admin { color: #9ce8c2; border-color: rgba(82, 196, 139, .35); background: rgba(35, 126, 83, .13); }
+.role-status.is-user { color: #f3d28d; border-color: rgba(220, 173, 76, .3); background: rgba(142, 99, 27, .12); }
+.role-status.is-error { color: #ffb8b8; border-color: rgba(255, 120, 120, .3); background: rgba(150, 45, 45, .12); }
 .uid-panel { padding: 14px; border: 1px solid rgba(137, 169, 211, .17); border-radius: 11px; background: rgba(5, 12, 23, .3); text-align: left; }
 .uid-heading { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; color: #aabbd2; font-size: 11px; font-weight: 700; }
 .uid-tag { color: #6f9fe5; font-size: 9px; letter-spacing: 1px; }
