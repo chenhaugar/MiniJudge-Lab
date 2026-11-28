@@ -130,7 +130,7 @@ function renderStudentList() {
 function renderAdminList() {
   if (!isAdmin) return;
   $("#admin-question-list").innerHTML = questions.map(q =>
-    '<article class="admin-row"><div class="admin-row-main"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span><h3>' + esc(q.title || "未命名題目") + '</h3><small>' + esc(q.category || "未分類") + ' · ' + (q.published ? "已發布" : "草稿") + '</small></div><div class="admin-row-actions"><button class="small-button" data-edit-question="' + esc(q.id) + '" type="button">編輯</button><button class="small-button danger-button" data-delete-question="' + esc(q.id) + '" type="button">刪除</button></div></article>'
+    '<article class="admin-row"><div class="admin-row-main"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span><h3>' + esc(q.title || "未命名題目") + '</h3><small>' + esc(q.category || "未分類") + ' · ' + (q.published ? "已發布" : "草稿") + '</small></div><div class="admin-row-actions"><button class="small-button" data-manage-tests="' + esc(q.id) + '" type="button">測資</button><button class="small-button" data-edit-question="' + esc(q.id) + '" type="button">編輯</button><button class="small-button danger-button" data-delete-question="' + esc(q.id) + '" type="button">刪除</button></div></article>'
   ).join("") || '<div class="empty-state">還沒有題目，按「新增題目」建立第一題。</div>';
 }
 function showPage(name) {
