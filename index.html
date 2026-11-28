@@ -105,6 +105,20 @@
     </form>
   </dialog>
 
+  <dialog id="tests-dialog" class="question-dialog">
+    <form id="test-form" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">TEST CASE MANAGER</p><h2 id="tests-dialog-title">測資管理</h2></div><button id="close-tests-dialog" class="icon-button" type="button" aria-label="關閉">×</button></div>
+      <input id="test-question-id" type="hidden"><input id="edit-test-id" type="hidden">
+      <label>測資名稱<input id="test-label" required maxlength="80" placeholder="例如：基本測試 1"></label>
+      <label>輸入資料<textarea id="test-input" rows="4" placeholder="程式的標準輸入"></textarea></label>
+      <label>預期輸出<textarea id="test-output" rows="4" required placeholder="正確程式應輸出的內容"></textarea></label>
+      <div class="form-row"><label>配分<input id="test-points" type="number" min="0" max="100" value="10" required></label><label class="publish-check"><input id="test-hidden" type="checkbox" checked> 隱藏測資</label></div>
+      <p id="test-form-error" class="status-message"></p>
+      <div class="dialog-actions"><button id="cancel-test" class="secondary-button" type="button">取消</button><button id="save-test" class="primary-button" type="submit">儲存測資</button></div>
+    </form>
+    <div id="private-test-list" class="private-test-list"></div>
+  </dialog>
+
   <footer class="footer"><span>© 2026 MiniJudge-Lab</span><span>Built for learning and practice</span></footer>
   <script type="module" src="./app.js"></script>
 </body>
