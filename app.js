@@ -17,6 +17,7 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const $ = (s) => document.querySelector(s);
 let currentUser = null, isAdmin = false, questions = [];
+let pyodidePromise = null;
 
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -105,14 +106,9 @@ async function loadQuestions() {
     $("#question-list").classList.add("empty-state");
   }
 }
-function card(q, adminMode = false) {
+function card(q) {
   const tags = (q.tags || []).slice(0,3).map(t => '<span class="tag">' + esc(t) + '</span>').join("");
-  return '<article class="question-card"><div class="question-card-top"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span>' +
-    (adminMode ? '<span class="publish-state ' + (q.published ? "published" : "draft") + '">' + (q.published ? "已發布" : "草稿") + '</span>' : "") +
-    '</div><h3>' + esc(q.title || "未命名題目") + '</h3><p>' + esc((q.description || "").slice(0,105)) +
-    '</p><div class="tag-row">' + tags + '<span class="tag">' + esc(q.category || "未分類") +
-    '</span></div><div class="card-footer"><small>更新於 ' + dateText(q.updatedAt || q.createdAt) +
-    '</small><button class="link-button" data-open-question="' + esc(q.id) + '" type="button">查看題目 →</button></div></article>';
+  return '<article class="question-card"><div class="question-card-top"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span></div><h3>' + esc(q.title || "未命名題目") + '</h3><p>' + esc((q.description || "").slice(0,105)) + '</p><div class="tag-row">' + tags + '<span class="tag">' + esc(q.category || "未分類") + '</span></div><div class="card-footer"><small>更新於 ' + dateText(q.updatedAt || q.createdAt) + '</small><button class="link-button" data-open-question="' + esc(q.id) + '" type="button">開始練習 →</button></div></article>';
 }
 function renderAll() {
   const visible = questions.filter(q => isAdmin || q.published === true);
@@ -120,25 +116,20 @@ function renderAll() {
   $("#stat-published").textContent = questions.filter(q => q.published).length;
   $("#stat-role").textContent = isAdmin ? "管理員" : "學生";
   $("#admin-question-count").textContent = questions.length;
-  $("#recent-questions").innerHTML = visible.slice(0,3).map(q => card(q)).join("") || '<div class="empty-state">目前還沒有題目。</div>';
+  $("#recent-questions").innerHTML = visible.slice(0,3).map(card).join("") || '<div class="empty-state">目前還沒有題目。</div>';
   renderStudentList();
   renderAdminList();
 }
 function renderStudentList() {
   const term = ($("#question-search").value || "").trim().toLowerCase();
   const level = $("#difficulty-filter").value;
-  const list = questions.filter(q => (isAdmin || q.published) && (!level || q.difficulty === level) &&
-    (!term || [q.title,q.category,q.description,...(q.tags || [])].join(" ").toLowerCase().includes(term)));
-  $("#question-list").innerHTML = list.map(q => card(q)).join("") || '<div class="empty-state">找不到符合條件的題目。</div>';
+  const list = questions.filter(q => (isAdmin || q.published) && (!level || q.difficulty === level) && (!term || [q.title,q.category,q.description,...(q.tags || [])].join(" ").toLowerCase().includes(term)));
+  $("#question-list").innerHTML = list.map(card).join("") || '<div class="empty-state">找不到符合條件的題目。</div>';
 }
 function renderAdminList() {
   if (!isAdmin) return;
   $("#admin-question-list").innerHTML = questions.map(q =>
-    '<article class="admin-row"><div class="admin-row-main"><span class="difficulty">' + esc(q.difficulty || "入門") +
-    '</span><h3>' + esc(q.title || "未命名題目") + '</h3><small>' + esc(q.category || "未分類") +
-    ' · ' + (q.published ? "已發布" : "草稿") + '</small></div><div class="admin-row-actions">' +
-    '<button class="small-button" data-edit-question="' + esc(q.id) + '" type="button">編輯</button>' +
-    '<button class="small-button danger-button" data-delete-question="' + esc(q.id) + '" type="button">刪除</button></div></article>'
+    '<article class="admin-row"><div class="admin-row-main"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span><h3>' + esc(q.title || "未命名題目") + '</h3><small>' + esc(q.category || "未分類") + ' · ' + (q.published ? "已發布" : "草稿") + '</small></div><div class="admin-row-actions"><button class="small-button" data-edit-question="' + esc(q.id) + '" type="button">編輯</button><button class="small-button danger-button" data-delete-question="' + esc(q.id) + '" type="button">刪除</button></div></article>'
   ).join("") || '<div class="empty-state">還沒有題目，按「新增題目」建立第一題。</div>';
 }
 function showPage(name) {
@@ -156,14 +147,92 @@ $("#back-to-questions").addEventListener("click", () => showPage("questions"));
 function openDetail(id) {
   const q = questions.find(item => item.id === id);
   if (!q) return;
-  $("#question-detail").innerHTML = '<div class="detail-meta"><span class="difficulty">' + esc(q.difficulty || "入門") +
-    '</span><span class="tag">' + esc(q.category || "未分類") + '</span></div><h1>' + esc(q.title) +
-    '</h1><div class="detail-description">' + esc(q.description || "").replace(/\n/g,"<br>") +
-    '</div><div class="sample-grid"><section><h3>範例輸入</h3><pre>' + esc(q.sampleInput || "（無範例）") +
-    '</pre></section><section><h3>範例輸出</h3><pre>' + esc(q.sampleOutput || "（無範例）") +
-    '</pre></section></div><p class="muted">線上程式提交與自動評測功能將於後續階段加入。</p>';
+  $("#question-detail").innerHTML = '<div class="detail-meta"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span><span class="tag">' + esc(q.category || "未分類") + '</span></div><h1>' + esc(q.title) + '</h1><div class="detail-description">' + esc(q.description || "").replace(/\n/g,"<br>") + '</div>' +
+    '<div class="sample-grid"><section><h3>範例輸入</h3><pre>' + esc(q.sampleInput || "（無範例）") + '</pre></section><section><h3>範例輸出</h3><pre>' + esc(q.sampleOutput || "（無範例）") + '</pre></section></div>' +
+    '<section class="python-judge"><div class="judge-heading"><div><p class="eyebrow">PYTHON 3</p><h2>程式作答</h2></div><span class="language-pill">Python</span></div>' +
+    '<p class="muted">請使用標準輸入 input() 讀取資料，並使用 print() 輸出答案。</p>' +
+    '<textarea id="python-code" spellcheck="false" aria-label="Python 程式碼" placeholder="# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)" rows="13"># 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)</textarea>' +
+    '<div class="judge-actions"><button id="run-python" class="primary-button" type="button">▶ 執行並測試範例</button><span id="judge-runtime" class="muted">首次啟動需下載 Python 執行環境</span></div>' +
+    '<div id="judge-result" class="judge-result" aria-live="polite">執行結果會顯示在這裡。</div></section>' +
+    '<p class="muted judge-disclaimer">目前為瀏覽器端 Python 練習模式，只測試公開範例，不具備隱藏測資保護或正式競賽安全隔離。</p>';
+  $("#run-python").addEventListener("click", () => runPython(q));
   showPage("detail");
 }
+
+async function getPyodide() {
+  if (!pyodidePromise) {
+    $("#judge-runtime").textContent = "正在載入 Python 3…";
+    pyodidePromise = (async () => {
+      if (!window.loadPyodide) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js";
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("無法下載 Python 執行環境，請檢查網路連線。"));
+          document.head.appendChild(script);
+        });
+      }
+      return await window.loadPyodide();
+    })();
+  }
+  try { return await pyodidePromise; }
+  catch (error) { pyodidePromise = null; throw error; }
+}
+
+async function runPython(question) {
+  const button = $("#run-python");
+  const result = $("#judge-result");
+  const code = $("#python-code").value;
+  button.disabled = true;
+  result.className = "judge-result running";
+  result.textContent = "正在啟動 Python 並執行程式…";
+  const started = performance.now();
+  try {
+    const pyodide = await getPyodide();
+    const input = question.sampleInput || "";
+    pyodide.globals.set("judge_input_text", input);
+    pyodide.globals.set("judge_user_code", code);
+    const output = await pyodide.runPythonAsync(`
+import sys, io, traceback
+_judge_old_stdin, _judge_old_stdout, _judge_old_stderr = sys.stdin, sys.stdout, sys.stderr
+_judge_out = io.StringIO()
+_judge_err = io.StringIO()
+sys.stdin = io.StringIO(judge_input_text)
+sys.stdout = _judge_out
+sys.stderr = _judge_err
+_judge_status = "ok"
+try:
+    exec(compile(judge_user_code, "<student>", "exec"), {"__name__": "__main__"})
+except BaseException:
+    _judge_status = "error"
+    traceback.print_exc(file=_judge_err)
+finally:
+    sys.stdin, sys.stdout, sys.stderr = _judge_old_stdin, _judge_old_stdout, _judge_old_stderr
+_judge_result = {"status": _judge_status, "output": _judge_out.getvalue(), "error": _judge_err.getvalue()}
+_judge_result
+`);
+    const actual = output.get("output") || "";
+    const error = output.get("error") || "";
+    const expected = question.sampleOutput || "";
+    const normalize = value => value.replace(/\r\n/g,"\n").trim();
+    const passed = output.get("status") === "ok" && normalize(actual) === normalize(expected);
+    const elapsed = Math.round(performance.now() - started);
+    result.className = "judge-result " + (passed ? "accepted" : "wrong");
+    result.innerHTML = '<div class="result-title">' + (passed ? "✓ 範例測試通過" : (output.get("status") === "error" ? "✕ 程式執行錯誤" : "✕ 答案錯誤")) + '</div>' +
+      '<div class="result-meta">Python 3 · ' + elapsed + ' ms · 公開範例測試</div>' +
+      '<div class="result-columns"><section><h4>你的輸出</h4><pre>' + esc(actual || "（沒有輸出）") + '</pre></section>' +
+      '<section><h4>預期輸出</h4><pre>' + esc(expected || "（未設定範例輸出）") + '</pre></section></div>' +
+      (error ? '<h4>錯誤訊息</h4><pre class="error-output">' + esc(error) + '</pre>' : "");
+    $("#judge-runtime").textContent = "執行完成";
+  } catch (error) {
+    result.className = "judge-result wrong";
+    result.textContent = error.message || "Python 執行失敗。";
+    $("#judge-runtime").textContent = "執行環境載入失敗";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 document.addEventListener("click", async event => {
   const open = event.target.closest("[data-open-question]");
   if (open) openDetail(open.dataset.openQuestion);
