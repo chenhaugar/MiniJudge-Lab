@@ -59,6 +59,9 @@
           <p class="card-kicker">SUCCESSFULLY SIGNED IN</p>
           <h2 id="user-name">歡迎回來</h2>
           <p id="user-email" class="user-email"></p>
+          <div id="role-status" class="role-status" role="status" aria-live="polite">
+            正在確認帳號權限…
+          </div>
           <div class="uid-panel">
             <div class="uid-heading">
               <span>Firebase UID</span>
@@ -69,7 +72,7 @@
           </div>
           <p id="auth-message-signed-in" class="status-message" role="status" aria-live="polite"></p>
           <button id="sign-out" class="secondary-button" type="button">登出</button>
-          <p class="privacy-note">目前已完成登入；管理員權限尚未設定。</p>
+          <p class="privacy-note">帳號權限由 Firebase Firestore 驗證。</p>
         </div>
       </section>
     </section>
