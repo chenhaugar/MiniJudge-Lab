@@ -259,6 +259,8 @@ _judge_result
 document.addEventListener("click", async event => {
   const open = event.target.closest("[data-open-question]");
   if (open) openDetail(open.dataset.openQuestion);
+  const manageTests = event.target.closest("[data-manage-tests]");
+  if (manageTests) openTestsManager(manageTests.dataset.manageTests);
   const edit = event.target.closest("[data-edit-question]");
   if (edit) openEditor(edit.dataset.editQuestion);
   const remove = event.target.closest("[data-delete-question]");
@@ -326,3 +328,83 @@ async function loadSubmissions() {
     target.innerHTML = rows.map(row => '<article class="submission-row"><div><strong>' + esc(row.questionTitle || "題目") + '</strong><small>' + dateText(row.createdAt) + ' · Python 3 · ' + Number(row.executionMs || 0) + ' ms</small></div><span class="submission-verdict ' + (row.passed ? 'passed' : 'failed') + '">' + (row.passed ? '公開範例通過' : '未通過') + '</span></article>').join("") || '<div class="empty-state">目前還沒有提交紀錄，去題庫完成第一題吧！</div>';
   } catch (e) { errorText(target, e); }
 }
+
+
+const testsDialog = $("#tests-dialog");
+async function openTestsManager(questionId) {
+  if (!isAdmin) return;
+  $("#test-question-id").value = questionId;
+  $("#edit-test-id").value = "";
+  $("#test-form").reset();
+  $("#test-hidden").checked = true;
+  $("#test-points").value = 10;
+  $("#tests-dialog-title").textContent = "測資管理｜" + (questions.find(q => q.id === questionId)?.title || "");
+  $("#test-form-error").textContent = "";
+  await refreshPrivateTests(questionId);
+  testsDialog.showModal();
+}
+async function refreshPrivateTests(questionId) {
+  const target = $("#private-test-list");
+  target.innerHTML = '<div class="empty-state">正在載入測資…</div>';
+  try {
+    const snap = await getDocs(collection(db, "questions", questionId, "privateTests"));
+    const rows = snap.docs.map(d => ({id:d.id,...d.data()}));
+    target.innerHTML = '<h3>現有測資（僅管理員可讀取）</h3>' + (rows.map(t =>
+      '<article class="private-test-row"><div><strong>' + esc(t.label || "未命名測資") + '</strong><small>' + Number(t.points || 0) + ' 分 · ' + (t.hidden === false ? '公開' : '隱藏') + '</small></div><div class="admin-row-actions"><button class="small-button" data-edit-test="' + esc(t.id) + '" type="button">編輯</button><button class="small-button danger-button" data-delete-test="' + esc(t.id) + '" type="button">刪除</button></div></article>'
+    ).join("") || '<p class="muted">尚未建立測資。</p>');
+  } catch(e) { errorText(target,e); }
+}
+$("#test-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!isAdmin) return;
+  const questionId = $("#test-question-id").value;
+  const testId = $("#edit-test-id").value;
+  const data = {
+    label: $("#test-label").value.trim(),
+    input: $("#test-input").value,
+    expectedOutput: $("#test-output").value,
+    points: Number($("#test-points").value),
+    hidden: $("#test-hidden").checked,
+    updatedAt: serverTimestamp()
+  };
+  $("#save-test").disabled = true;
+  $("#test-form-error").textContent = "正在儲存…";
+  try {
+    if (testId) await updateDoc(doc(db,"questions",questionId,"privateTests",testId),data);
+    else await addDoc(collection(db,"questions",questionId,"privateTests"),{...data,createdAt:serverTimestamp()});
+    $("#test-form").reset();
+    $("#edit-test-id").value = "";
+    $("#test-hidden").checked = true;
+    $("#test-points").value = 10;
+    $("#test-form-error").textContent = "測資已儲存。";
+    await refreshPrivateTests(questionId);
+  } catch(e) { errorText($("#test-form-error"),e); }
+  finally { $("#save-test").disabled = false; }
+});
+$("#private-test-list").addEventListener("click", async event => {
+  const questionId = $("#test-question-id").value;
+  const edit = event.target.closest("[data-edit-test]");
+  const remove = event.target.closest("[data-delete-test]");
+  if (edit) {
+    try {
+      const snap = await getDoc(doc(db,"questions",questionId,"privateTests",edit.dataset.editTest));
+      if (!snap.exists()) return;
+      const t = snap.data();
+      $("#edit-test-id").value = edit.dataset.editTest;
+      $("#test-label").value = t.label || "";
+      $("#test-input").value = t.input || "";
+      $("#test-output").value = t.expectedOutput || "";
+      $("#test-points").value = Number(t.points || 0);
+      $("#test-hidden").checked = t.hidden !== false;
+      $("#test-form-error").textContent = "正在編輯測資。";
+    } catch(e) { errorText($("#test-form-error"),e); }
+  }
+  if (remove && confirm("確定刪除這組測資？")) {
+    try {
+      await deleteDoc(doc(db,"questions",questionId,"privateTests",remove.dataset.deleteTest));
+      await refreshPrivateTests(questionId);
+    } catch(e) { errorText($("#test-form-error"),e); }
+  }
+});
+$("#close-tests-dialog").addEventListener("click", () => testsDialog.close());
+$("#cancel-test").addEventListener("click", () => testsDialog.close());
