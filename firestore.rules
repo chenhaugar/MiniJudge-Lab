@@ -1,0 +1,47 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == "admin";
+    }
+
+    // 管理員名單只能由 Firebase Console 或可信任的伺服器管理。
+    // 使用者只能讀取自己的管理員文件，不能自行建立或修改管理員身分。
+    match /admins/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create, update, delete: if false;
+    }
+
+    // 題目主資料：只放學生可以看到的題目敘述、分類、標籤及公開範例。
+    match /questions/{questionId} {
+      allow read: if resource.data.published == true || isAdmin();
+      allow create, update, delete: if isAdmin();
+
+      // 隱藏測資與標準答案：只有管理員可以讀寫。
+      match /privateTests/{testId} {
+        allow read, create, update, delete: if isAdmin();
+      }
+    }
+
+    // 預留學生作答紀錄：學生只能讀寫自己的紀錄，管理員可管理全部。
+    match /submissions/{submissionId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // 未明確開放的資料一律拒絕。
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
