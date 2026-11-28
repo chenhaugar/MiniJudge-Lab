@@ -6,7 +6,11 @@ import {
   onAuthStateChanged,
   signOut
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {
+  getFirestore,
+  doc,
+  getDoc
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 // Firebase 前端設定：這些值可放在公開網站；資料安全仍必須由 Firebase Rules 保護。
 const firebaseConfig = {
@@ -31,9 +35,10 @@ const signOutButton = document.querySelector("#sign-out");
 const copyUidButton = document.querySelector("#copy-uid");
 const authMessage = document.querySelector("#auth-message");
 const signedInMessage = document.querySelector("#auth-message-signed-in");
+const roleStatus = document.querySelector("#role-status");
 
 function showError(target, error) {
-  console.error("Firebase Authentication error:", error);
+  console.error("Firebase error:", error);
   const messages = {
     "auth/unauthorized-domain": "這個網站網域尚未加入 Firebase Authorized domains。",
     "auth/popup-closed-by-user": "登入視窗已關閉，尚未完成登入。",
@@ -41,7 +46,7 @@ function showError(target, error) {
     "auth/network-request-failed": "網路連線失敗，請檢查網路後重試。",
     "auth/operation-not-allowed": "Firebase 尚未啟用 Google 登入，請檢查 Authentication 設定。"
   };
-  target.textContent = messages[error.code] || `登入發生問題：${error.message || "請稍後再試。"}`;
+  target.textContent = messages[error.code] || `發生問題：${error.message || "請稍後再試。"}`;
 }
 
 signInButton.addEventListener("click", async () => {
@@ -81,28 +86,55 @@ copyUidButton.addEventListener("click", async () => {
   }
 });
 
-onAuthStateChanged(auth, (user) => {
-  if (user) {
-    signedOutView.classList.add("hidden");
-    signedInView.classList.remove("hidden");
-    document.querySelector("#user-name").textContent = user.displayName || "歡迎回來";
-    document.querySelector("#user-email").textContent = user.email || "";
-    document.querySelector("#user-uid").textContent = user.uid;
+let authCheckGeneration = 0;
 
-    const avatar = document.querySelector("#user-avatar");
-    if (user.photoURL) {
-      avatar.src = user.photoURL;
-      avatar.classList.remove("hidden");
-    } else {
-      avatar.removeAttribute("src");
-      avatar.classList.add("hidden");
-    }
-  } else {
+onAuthStateChanged(auth, async (user) => {
+  const checkGeneration = ++authCheckGeneration;
+
+  if (!user) {
     signedInView.classList.add("hidden");
     signedOutView.classList.remove("hidden");
     signedInMessage.textContent = "";
+    return;
+  }
+
+  signedOutView.classList.add("hidden");
+  signedInView.classList.remove("hidden");
+  signedInMessage.textContent = "";
+  roleStatus.className = "role-status";
+  roleStatus.textContent = "正在確認帳號權限…";
+
+  document.querySelector("#user-name").textContent = user.displayName || "歡迎回來";
+  document.querySelector("#user-email").textContent = user.email || "";
+  document.querySelector("#user-uid").textContent = user.uid;
+
+  const avatar = document.querySelector("#user-avatar");
+  if (user.photoURL) {
+    avatar.src = user.photoURL;
+    avatar.classList.remove("hidden");
+  } else {
+    avatar.removeAttribute("src");
+    avatar.classList.add("hidden");
+  }
+
+  try {
+    const adminRef = doc(db, "admins", user.uid);
+    const adminSnapshot = await getDoc(adminRef);
+
+    // 避免使用者在權限查詢途中登出或切換帳號，舊查詢結果不得覆蓋新畫面。
+    if (checkGeneration !== authCheckGeneration) return;
+
+    if (adminSnapshot.exists() && adminSnapshot.data().role === "admin") {
+      roleStatus.className = "role-status is-admin";
+      roleStatus.textContent = "✓ 管理員身分已確認";
+    } else {
+      roleStatus.className = "role-status is-user";
+      roleStatus.textContent = "一般使用者｜尚未取得管理員權限";
+    }
+  } catch (error) {
+    if (checkGeneration !== authCheckGeneration) return;
+    console.error("無法讀取管理員資料：", error);
+    roleStatus.className = "role-status is-error";
+    roleStatus.textContent = "無法確認權限，請檢查 Firestore Rules 與網路連線。";
   }
 });
-
-// Firestore 已初始化，下一階段會加入安全的題庫讀寫功能。
-void db;
