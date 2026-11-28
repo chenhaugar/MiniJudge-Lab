@@ -245,3 +245,17 @@ button:focus-visible { outline: 3px solid rgba(112, 167, 255, .65); outline-offs
 .judge-result .error-output { margin-top:7px; color:#ffb2a5; }
 .judge-disclaimer { margin-top:12px; font-size:10px; }
 @media(max-width:560px) { .python-judge { padding:15px; } .result-columns { grid-template-columns:1fr; } #python-code { min-height:220px; } }
+
+/* Python submission history */
+.submission-list{display:grid;gap:10px}
+.submission-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 19px;border:1px solid var(--panel-border);border-radius:11px;background:rgba(17,28,46,.65)}
+.submission-row strong,.submission-row small{display:block}
+.submission-row strong{font-size:13px}
+.submission-row small{margin-top:6px;color:var(--muted);font-size:10px}
+.submission-verdict{padding:6px 10px;border-radius:20px;font-size:10px;white-space:nowrap}
+.submission-verdict.passed{color:#9ce8c2;background:rgba(35,126,83,.15)}
+.submission-verdict.failed{color:#ffb8b8;background:rgba(150,45,45,.15)}
+.judge-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:14px}
+.judge-actions .secondary-button{width:auto;margin:0;min-height:42px;padding:0 17px}
+.judge-actions .muted{flex:1;min-width:180px}
+@media(max-width:520px){.submission-row{align-items:flex-start;flex-direction:column}}
