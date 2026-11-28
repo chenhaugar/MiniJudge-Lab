@@ -153,7 +153,7 @@ function openDetail(id) {
     '<section class="python-judge"><div class="judge-heading"><div><p class="eyebrow">PYTHON 3</p><h2>程式作答</h2></div><span class="language-pill">Python</span></div>' +
     '<p class="muted">請使用標準輸入 input() 讀取資料，並使用 print() 輸出答案。</p>' +
     '<textarea id="python-code" spellcheck="false" aria-label="Python 程式碼" placeholder="# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)" rows="13"># 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)</textarea>' +
-    '<div class="judge-actions"><button id="run-python" class="primary-button" type="button">▶ 執行並測試範例</button><span id="judge-runtime" class="muted">首次啟動需下載 Python 執行環境</span></div>' +
+    '<div class="judge-actions"><button id="run-python" class="secondary-button" type="button">▶ 執行測試</button><button id="submit-python" class="primary-button" type="button">提交答案</button><span id="judge-runtime" class="muted">首次啟動需下載 Python 執行環境</span></div>' +
     '<div id="judge-result" class="judge-result" aria-live="polite">執行結果會顯示在這裡。</div></section>' +
     '<p class="muted judge-disclaimer">目前為瀏覽器端 Python 練習模式，只測試公開範例，不具備隱藏測資保護或正式競賽安全隔離。提交紀錄只代表公開範例測試結果。</p>';
   $("#run-python").addEventListener("click", () => runPython(q, false));
