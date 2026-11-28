@@ -57,6 +57,7 @@ $("#continue-button").addEventListener("click", async () => {
   $("#nav-avatar").src = currentUser.photoURL || "";
   $("#admin-nav").classList.toggle("hidden", !isAdmin);
   await loadQuestions();
+  await loadSubmissions();
   showPage("dashboard");
 });
 
@@ -154,8 +155,9 @@ function openDetail(id) {
     '<textarea id="python-code" spellcheck="false" aria-label="Python 程式碼" placeholder="# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)" rows="13"># 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)</textarea>' +
     '<div class="judge-actions"><button id="run-python" class="primary-button" type="button">▶ 執行並測試範例</button><span id="judge-runtime" class="muted">首次啟動需下載 Python 執行環境</span></div>' +
     '<div id="judge-result" class="judge-result" aria-live="polite">執行結果會顯示在這裡。</div></section>' +
-    '<p class="muted judge-disclaimer">目前為瀏覽器端 Python 練習模式，只測試公開範例，不具備隱藏測資保護或正式競賽安全隔離。</p>';
-  $("#run-python").addEventListener("click", () => runPython(q));
+    '<p class="muted judge-disclaimer">目前為瀏覽器端 Python 練習模式，只測試公開範例，不具備隱藏測資保護或正式競賽安全隔離。提交紀錄只代表公開範例測試結果。</p>';
+  $("#run-python").addEventListener("click", () => runPython(q, false));
+  $("#submit-python").addEventListener("click", () => runPython(q, true));
   showPage("detail");
 }
 
@@ -179,8 +181,8 @@ async function getPyodide() {
   catch (error) { pyodidePromise = null; throw error; }
 }
 
-async function runPython(question) {
-  const button = $("#run-python");
+async function runPython(question, submit = false) {
+  const button = submit ? $("#submit-python") : $("#run-python");
   const result = $("#judge-result");
   const code = $("#python-code").value;
   button.disabled = true;
@@ -224,6 +226,27 @@ _judge_result
       '<section><h4>預期輸出</h4><pre>' + esc(expected || "（未設定範例輸出）") + '</pre></section></div>' +
       (error ? '<h4>錯誤訊息</h4><pre class="error-output">' + esc(error) + '</pre>' : "");
     $("#judge-runtime").textContent = "執行完成";
+    if (submit) {
+      $("#submit-python").disabled = true;
+      try {
+        await addDoc(collection(db, "submissions"), {
+          userId: currentUser.uid,
+          questionId: question.id,
+          questionTitle: question.title || "未命名題目",
+          language: "python",
+          code,
+          verdict: passed ? "sample_passed" : (output.get("status") === "error" ? "runtime_error" : "wrong_answer"),
+          passed,
+          output: actual,
+          executionMs: elapsed,
+          createdAt: serverTimestamp()
+        });
+        $("#judge-runtime").textContent = "提交紀錄已儲存";
+        await loadSubmissions();
+      } catch (saveError) {
+        $("#judge-runtime").textContent = "測試完成，但紀錄儲存失敗：" + (saveError.message || "未知錯誤");
+      } finally { $("#submit-python").disabled = false; }
+    }
   } catch (error) {
     result.className = "judge-result wrong";
     result.textContent = error.message || "Python 執行失敗。";
@@ -292,3 +315,14 @@ $("#question-form").addEventListener("submit", async event => {
   } catch(e) { errorText($("#form-error"),e); }
   finally { $("#save-question").disabled = false; }
 });
+
+async function loadSubmissions() {
+  if (!currentUser) return;
+  const target = $("#submission-list");
+  target.innerHTML = '<div class="empty-state">正在載入作答紀錄…</div>';
+  try {
+    const snap = await getDocs(query(collection(db, "submissions"), where("userId", "==", currentUser.uid)));
+    const rows = snap.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    target.innerHTML = rows.map(row => '<article class="submission-row"><div><strong>' + esc(row.questionTitle || "題目") + '</strong><small>' + dateText(row.createdAt) + ' · Python 3 · ' + Number(row.executionMs || 0) + ' ms</small></div><span class="submission-verdict ' + (row.passed ? 'passed' : 'failed') + '">' + (row.passed ? '公開範例通過' : '未通過') + '</span></article>').join("") || '<div class="empty-state">目前還沒有提交紀錄，去題庫完成第一題吧！</div>';
+  } catch (e) { errorText(target, e); }
+}
