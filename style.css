@@ -221,3 +221,27 @@ button:focus-visible { outline: 3px solid rgba(112, 167, 255, .65); outline-offs
   .toolbar select { width:100%; }
   .auth-intro h1 { letter-spacing:-1.8px; }
 }
+
+/* Python practice and sample judge */
+.python-judge { margin-top:34px; padding:22px; border:1px solid rgba(112,167,255,.22); border-radius:14px; background:rgba(8,17,30,.62); }
+.judge-heading { display:flex; align-items:center; justify-content:space-between; gap:15px; }
+.judge-heading .eyebrow { margin:0 0 5px; }
+.judge-heading h2 { margin:0; font-size:20px; }
+.language-pill { padding:6px 10px; border:1px solid rgba(112,167,255,.25); border-radius:20px; color:#a9caff; background:rgba(74,129,218,.1); font-size:11px; }
+#python-code { display:block; width:100%; min-height:260px; margin-top:16px; padding:17px; resize:vertical; border:1px solid rgba(157,179,211,.2); border-radius:10px; outline:none; color:#d8e6fa; background:#070e18; font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace; tab-size:4; }
+#python-code:focus { border-color:#70a7ff; box-shadow:0 0 0 3px rgba(112,167,255,.1); }
+.judge-actions { display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin-top:14px; }
+.judge-result { margin-top:17px; padding:16px; border:1px solid var(--panel-border); border-radius:10px; color:#aebdd1; background:rgba(5,12,23,.55); font-size:12px; line-height:1.6; }
+.judge-result.running { color:#a9caff; }
+.judge-result.accepted { border-color:rgba(82,196,139,.38); background:rgba(35,126,83,.1); }
+.judge-result.wrong { border-color:rgba(235,130,112,.35); background:rgba(150,65,45,.09); }
+.result-title { color:#e7f1ff; font-size:15px; font-weight:750; }
+.accepted .result-title { color:#9ce8c2; }
+.wrong .result-title { color:#ffb2a5; }
+.result-meta { margin-top:4px; color:var(--muted); font-size:10px; }
+.result-columns { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+.result-columns h4,.judge-result h4 { margin:0 0 6px; color:#aebdd1; font-size:11px; }
+.result-columns pre,.judge-result pre { min-height:48px; overflow:auto; margin:0; padding:11px; border:1px solid rgba(157,179,211,.12); border-radius:7px; color:#d4e2f5; background:#070e18; font:11px/1.6 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.judge-result .error-output { margin-top:7px; color:#ffb2a5; }
+.judge-disclaimer { margin-top:12px; font-size:10px; }
+@media(max-width:560px) { .python-judge { padding:15px; } .result-columns { grid-template-columns:1fr; } #python-code { min-height:220px; } }
