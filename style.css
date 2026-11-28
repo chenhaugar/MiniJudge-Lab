@@ -259,3 +259,14 @@ button:focus-visible { outline: 3px solid rgba(112, 167, 255, .65); outline-offs
 .judge-actions .secondary-button{width:auto;margin:0;min-height:42px;padding:0 17px}
 .judge-actions .muted{flex:1;min-width:180px}
 @media(max-width:520px){.submission-row{align-items:flex-start;flex-direction:column}}
+
+/* Admin private test case manager */
+.private-test-list{padding:0 25px 24px}
+.private-test-list>h3{margin:22px 0 12px;font-size:13px;color:#cbd9eb}
+.private-test-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;margin:8px 0;border:1px solid var(--panel-border);border-radius:9px;background:rgba(5,12,23,.28)}
+.private-test-row strong,.private-test-row small{display:block}
+.private-test-row strong{font-size:12px}
+.private-test-row small{margin-top:5px;color:var(--muted);font-size:10px}
+#tests-dialog{max-height:90vh;overflow:auto}
+#tests-dialog form{padding-bottom:5px}
+@media(max-width:520px){.private-test-row{align-items:flex-start;flex-direction:column}}
