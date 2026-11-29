@@ -74,21 +74,21 @@
         </section>
 
         <section id="page-competitions" class="page-view hidden">
-          <div class="page-heading"><div><p class="eyebrow">CONTESTS</p><h1>競賽中心</h1><p class="muted">支援個人倒數與統一開賽兩種模式。</p></div></div>
+          <div class="contest-hero"><div><p class="eyebrow">MINIJUDGE · CONTEST ARENA</p><h1>競賽中心</h1><p>獨立命題、限時挑戰，打造自己的程式競賽。</p></div><div class="contest-hero-mark">⌁<span>CODE<br>CHALLENGE</span></div></div>
           <section id="competition-admin-panel" class="competition-panel hidden">
-            <h2>建立競賽</h2>
+            <div class="contest-panel-heading"><div><p class="eyebrow">ADMIN CONTROL</p><h2>建立新競賽</h2><p class="muted">競賽題目獨立管理，不會混入一般題庫。</p></div><span class="contest-admin-pill">管理員控制台</span></div>
             <form id="competition-form" class="competition-form">
-              <label>競賽名稱<input id="competition-title" required maxlength="100" placeholder="例如：Python 基礎挑戰賽"></label>
+              <label>競賽名稱<input id="competition-title" required maxlength="100" placeholder="例如：2026 Python 程式挑戰賽"></label>
               <div class="form-row">
                 <label>計時方式<select id="competition-mode"><option value="individual">個人倒數</option><option value="unified">統一開賽</option></select></label>
                 <label>作答時限（小時）<input id="competition-duration" type="number" min="1" max="24" value="2" required></label>
               </div>
               <label id="competition-start-wrap" class="hidden">統一開賽時間<input id="competition-start" type="datetime-local"></label>
-              <label>題目 ID（選填，多個以逗號分隔；空白代表全部已發布題目）<input id="competition-question-ids" placeholder="題目 ID"></label>
-              <button class="primary-button" type="submit">建立競賽</button>
+              <button class="primary-button" type="submit">＋ 建立競賽</button>
               <p id="competition-error" class="status-message"></p>
             </form>
           </section>
+          <div class="contest-section-heading"><div><p class="eyebrow">ALL EVENTS</p><h2>賽事列表</h2></div><span class="contest-section-note">個人計時 · 統一開賽</span></div>
           <div id="competition-list" class="competition-list"><div class="empty-state">正在載入競賽…</div></div>
         </section>
         <section id="page-submissions" class="page-view hidden">
@@ -125,6 +125,18 @@
     </form>
   </dialog>
 
+  <dialog id="contest-question-dialog" class="question-dialog contest-question-dialog">
+    <form id="contest-question-form" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">CONTEST PROBLEM</p><h2>新增本場專屬題目</h2></div><button class="icon-button" type="button" onclick="document.getElementById('contest-question-dialog').close()">×</button></div>
+      <input id="contest-question-competition-id" type="hidden">
+      <label>題目名稱<input id="contest-question-title" required maxlength="120" placeholder="例如：競賽限定：迷宮逃脫"></label>
+      <div class="form-row"><label>難度<select id="contest-question-difficulty"><option>入門</option><option>簡單</option><option>中等</option><option>困難</option></select></label><label>配分<input id="contest-question-points" type="number" min="1" max="1000" value="100"></label></div>
+      <label>題目敘述<textarea id="contest-question-description" rows="6" required placeholder="輸入本場競賽題目敘述"></textarea></label>
+      <div class="form-row"><label>範例輸入<textarea id="contest-question-input" rows="3"></textarea></label><label>範例輸出<textarea id="contest-question-output" rows="3"></textarea></label></div>
+      <p id="contest-question-error" class="status-message"></p>
+      <div class="dialog-actions"><button class="secondary-button" type="button" onclick="document.getElementById('contest-question-dialog').close()">取消</button><button class="primary-button" type="submit">新增題目</button></div>
+    </form>
+  </dialog>
   <dialog id="tests-dialog" class="question-dialog">
     <form id="test-form" method="dialog">
       <div class="dialog-heading"><div><p class="eyebrow">TEST CASE MANAGER</p><h2 id="tests-dialog-title">測資管理</h2></div><button id="close-tests-dialog" class="icon-button" type="button" aria-label="關閉">×</button></div>
