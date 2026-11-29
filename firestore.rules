@@ -55,7 +55,7 @@ service cloud.firestore {
 
     // 個人倒數起始紀錄：每位使用者只能建立及讀取自己的紀錄。
     match /competitionStarts/{startId} {
-      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow read: if signedIn() && (resource == null || resource.data.userId == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid;
       allow update, delete: if false;
