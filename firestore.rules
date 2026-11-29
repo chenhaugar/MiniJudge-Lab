@@ -26,7 +26,9 @@ service cloud.firestore {
 
       // 隱藏測資與標準答案：只有管理員可以讀寫。
       match /privateTests/{testId} {
-        allow read, create, update, delete: if isAdmin();
+        // 管理員可管理全部測資；登入學生只能讀取明確標示為非隱藏的練習測資。
+        allow read: if isAdmin() || (signedIn() && resource.data.hidden == false);
+        allow create, update, delete: if isAdmin();
       }
     }
 
