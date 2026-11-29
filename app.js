@@ -410,7 +410,7 @@ async function loadCompetitions() {
   if (!currentUser) return;
   target.innerHTML = '<div class="empty-state">正在載入競賽…</div>';
   try {
-    const snap = await getDocs(collection(db, "competitions"));
+    const snap = isAdmin ? await getDocs(collection(db, "competitions")) : await getDocs(query(collection(db, "competitions"), where("published", "==", true)));
     const items = snap.docs.map(d => ({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
     const visible = items.filter(c => isAdmin || c.published !== false);
     if (!visible.length) {
