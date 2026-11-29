@@ -207,7 +207,7 @@ async function openDetail(id) {
     '<textarea id="python-code" spellcheck="false" aria-label="Python 程式碼" placeholder="# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)" rows="13">' + esc(savedCode || "# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)") + '</textarea><p id="draft-status" class="muted">程式碼會自動儲存，下次開啟仍會保留。</p>' +
     '<div class="judge-actions"><button id="run-python" class="secondary-button" type="button">▶ 執行測試</button><button id="submit-python" class="primary-button" type="button">提交答案</button><span id="judge-runtime" class="muted">首次啟動需下載 Python 執行環境</span></div>' +
     '<div id="judge-result" class="judge-result" aria-live="polite">執行結果會顯示在這裡。</div></section>' +
-    '<p class="muted judge-disclaimer">目前為瀏覽器端 Python 練習模式，只測試公開範例，不具備隱藏測資保護或正式競賽安全隔離。提交紀錄只代表公開範例測試結果。</p>';
+    '<p class="muted judge-disclaimer">目前為免費瀏覽器端 Python 練習模式，會測試公開範例及管理員開放的練習測資。隱藏測資不會提供給學生，但目前尚未有伺服器端正式評測，因此結果不等同 ZeroJudge 的正式 AC。</p>';
   $("#python-code").addEventListener("input", () => {
     $("#draft-status").textContent = "正在儲存程式碼…";
     if (draftSaveTimer) clearTimeout(draftSaveTimer);
@@ -268,16 +268,25 @@ async function runPython(question, submit = false) {
   try {
     const pyodide = await getPyodide();
     let testCases = [{ label: "公開範例", input: question.sampleInput || "", expectedOutput: question.sampleOutput || "", points: 0, hidden: false }];
-    if (isAdmin) {
-      try {
-        const snap = await getDocs(collection(db, "questions", question.id, "privateTests"));
-        const privateCases = snap.docs.map(d => ({ id:d.id, ...d.data() }));
-        if (privateCases.length) testCases = privateCases;
-        else if (!submit) $("#judge-runtime").textContent = "尚未建立自訂測資，改用公開範例測試";
-      } catch (error) {
-        console.warn("管理員測資讀取失敗：", error);
-        if (!submit) throw new Error("無法讀取管理員測資，請確認 Firestore Rules 已發布。");
+    let testSource = "公開範例";
+    try {
+      const testsRef = collection(db, "questions", question.id, "privateTests");
+      const snap = isAdmin
+        ? await getDocs(testsRef)
+        : await getDocs(query(testsRef, where("hidden", "==", false)));
+      const configuredCases = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+      if (configuredCases.length) {
+        testCases = configuredCases;
+        testSource = isAdmin ? "管理員全部測資" : "管理員開放的練習測資";
+      } else if (!submit) {
+        $("#judge-runtime").textContent = isAdmin
+          ? "尚未建立自訂測資，改用公開範例測試"
+          : "管理員尚未開放練習測資，改用公開範例測試";
       }
+    } catch (error) {
+      console.warn("測資讀取失敗：", error);
+      if (!submit) throw new Error("無法讀取測資，請確認 Firestore Rules 已發布。");
+      throw error;
     }
     const normalize = value => String(value).replace(/\\r\\n/g,"\\n").trim();
     const results = [];
@@ -313,7 +322,7 @@ finally:
     const firstError = results.find(x => x.error)?.error || "";
     result.className = "judge-result " + (allPassed ? "accepted" : "wrong");
     result.innerHTML = '<div class="result-title">' + (allPassed ? "✓ 全部測試通過" : (firstError ? "✕ 程式執行錯誤" : "✕ 尚有測資未通過")) + '</div>' +
-      '<div class="result-meta">' + passedCount + ' / ' + testCases.length + ' 組通過 · ' + (isAdmin ? "管理員自訂測資" : "公開範例") + ' · ' + elapsed + ' ms' + (isAdmin && totalPoints ? ' · 得分 ' + score + ' / ' + totalPoints : '') + '</div>' +
+      '<div class="result-meta">' + passedCount + ' / ' + testCases.length + ' 組通過 · ' + testSource + ' · ' + elapsed + ' ms' + (isAdmin && totalPoints ? ' · 得分 ' + score + ' / ' + totalPoints : '') + '</div>' +
       results.map((item,index) => '<section class="test-result-row"><strong>' + (item.passed ? '✓ ' : '✕ ') + esc(item.label) + (isAdmin && item.points ? ' · '+item.points+' 分' : '') + '</strong>' +
         '<div class="result-columns"><section><h4>你的輸出</h4><pre>' + esc(item.actual || "（沒有輸出）") + '</pre></section>' +
         (isAdmin || !item.hidden ? '<section><h4>預期輸出</h4><pre>' + esc(item.expected || "（空輸出）") + '</pre></section>' : '') + '</div>' +
@@ -323,7 +332,7 @@ finally:
       try {
         await addDoc(collection(db, "submissions"), {
           userId: currentUser.uid, questionId: question.id, questionTitle: question.title || "未命名題目",
-          language: "python", code, verdict: allPassed ? "sample_passed" : (firstError ? "runtime_error" : "wrong_answer"),
+          language: "python", code, verdict: allPassed ? (testSource === "公開範例" ? "sample_passed" : "practice_passed") : (firstError ? "runtime_error" : "wrong_answer"),
           passed: allPassed, output: results.map(x=>x.actual).join("\\n---\\n"), executionMs: elapsed,
           createdAt: serverTimestamp()
         });
@@ -489,7 +498,7 @@ async function loadSubmissions() {
   try {
     const snap = await getDocs(query(collection(db, "submissions"), where("userId", "==", currentUser.uid)));
     const rows = snap.docs.map(d => ({id:d.id, ...d.data()})).sort((a,b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    target.innerHTML = rows.map(row => '<article class="submission-row"><div><strong>' + esc(row.questionTitle || "題目") + '</strong><small>' + dateText(row.createdAt) + ' · Python 3 · ' + Number(row.executionMs || 0) + ' ms</small></div><span class="submission-verdict ' + (row.passed ? 'passed' : 'failed') + '">' + (row.passed ? '公開範例通過' : '未通過') + '</span></article>').join("") || '<div class="empty-state">目前還沒有提交紀錄，去題庫完成第一題吧！</div>';
+    target.innerHTML = rows.map(row => { const label = row.verdict === "practice_passed" ? "練習測資通過" : row.verdict === "sample_passed" ? "公開範例通過" : row.verdict === "runtime_error" ? "執行錯誤" : "未通過"; return '<article class="submission-row"><div><strong>' + esc(row.questionTitle || "題目") + '</strong><small>' + dateText(row.createdAt) + ' · Python 3 · ' + Number(row.executionMs || 0) + ' ms</small></div><span class="submission-verdict ' + (row.passed ? 'passed' : 'failed') + '">' + label + '</span></article>'; }).join("") || '<div class="empty-state">目前還沒有提交紀錄，去題庫完成第一題吧！</div>';
   } catch (e) { errorText(target, e); }
 }
 
@@ -513,7 +522,7 @@ async function refreshPrivateTests(questionId) {
   try {
     const snap = await getDocs(collection(db, "questions", questionId, "privateTests"));
     const rows = snap.docs.map(d => ({id:d.id,...d.data()}));
-    target.innerHTML = '<h3>現有測資（僅管理員可讀取）</h3>' + (rows.map(t =>
+    target.innerHTML = '<h3>現有測資（取消勾選「隱藏測資」即可開放學生練習）</h3>' + (rows.map(t =>
       '<article class="private-test-row"><div><strong>' + esc(t.label || "未命名測資") + '</strong><small>' + Number(t.points || 0) + ' 分 · ' + (t.hidden === false ? '公開' : '隱藏') + '</small></div><div class="admin-row-actions"><button class="small-button" data-edit-test="' + esc(t.id) + '" type="button">編輯</button><button class="small-button danger-button" data-delete-test="' + esc(t.id) + '" type="button">刪除</button></div></article>'
     ).join("") || '<p class="muted">尚未建立測資。</p>');
   } catch(e) { errorText(target,e); }
