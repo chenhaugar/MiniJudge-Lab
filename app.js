@@ -423,7 +423,7 @@ async function loadCompetitions() {
     const items = snap.docs.map(d => ({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
     const visible = items.filter(c => isAdmin || c.published !== false);
     if (!visible.length) {
-      target.innerHTML = '<div class="empty-state">目前沒有競賽。管理員可以在上方建立。</div>';
+      target.innerHTML = '<div class="empty-state">目前沒有競賽。管理員可以建立第一場競賽。</div>';
       return;
     }
     const starts = await Promise.all(visible.map(async c => {
@@ -431,19 +431,29 @@ async function loadCompetitions() {
       const snap = await getDoc(doc(db,"competitionStarts",c.id+"_"+currentUser.uid));
       return snap.exists() ? snap.data() : null;
     }));
+    const contestQuestions = await Promise.all(visible.map(async c => {
+      const snap = await getDocs(collection(db,"competitions",c.id,"contestQuestions"));
+      return snap.docs.map(d=>({id:d.id,...d.data()}));
+    }));
     target.innerHTML = visible.map((c,i) => {
-      const duration = Number(c.durationHours || 2);
+      const duration = Number(c.durationHours || 2) + Number(c.extraMinutes || 0)/60;
       const personal = c.mode === "individual";
       const startedAt = personal ? starts[i]?.startedAtMs : Number(c.startAtMs || 0);
       const endAt = startedAt ? startedAt + duration*3600000 : 0;
       const now = Date.now();
-      const status = personal
+      const status = c.ended ? "管理員已結束" : personal
         ? (!startedAt ? "尚未開始" : now >= endAt ? "已結束" : "進行中")
         : (now < Number(c.startAtMs||0) ? "等待開賽" : now >= endAt ? "已結束" : "進行中");
-      const button = status === "已結束" ? '<button class="small-button" disabled>競賽已結束</button>' :
+      const active = !c.ended && status !== "已結束";
+      const button = !active ? '<span class="contest-state-closed">競賽已結束</span>' :
         personal && !startedAt ? '<button class="primary-button" data-start-contest="'+esc(c.id)+'" type="button">開始我的倒數</button>' :
-        '<span class="tag">'+(endAt ? '剩餘 '+Math.max(0,Math.ceil((endAt-now)/60000))+' 分鐘' : '等待開賽')+'</span>';
-      return '<article class="competition-card"><div class="competition-card-top"><span class="difficulty">'+(personal?'個人倒數':'統一開賽')+'</span><span class="tag">'+status+'</span></div><h2>'+esc(c.title||"未命名競賽")+'</h2><p class="muted">時限 '+duration+' 小時'+(personal?' · 按下開始後計時':' · 開始時間 '+(c.startAtMs?new Date(c.startAtMs).toLocaleString("zh-TW"):"未設定"))+'</p><p class="muted">'+(c.questionIds?.length ? '指定 '+c.questionIds.length+' 題' : '全部已發布題目')+'</p>'+button+'</article>';
+        '<span class="contest-countdown">'+(endAt ? '剩餘 '+Math.max(0,Math.ceil((endAt-now)/60000))+' 分鐘' : '等待開賽')+'</span>';
+      const qlist=contestQuestions[i]||[];
+      const questionMarkup=qlist.length
+        ? '<div class="contest-question-list"><strong>本場專屬題目 · '+qlist.length+' 題</strong>'+qlist.map((q,n)=>'<div class="contest-question-item"><span class="contest-q-number">'+String(n+1).padStart(2,"0")+'</span><div><b>'+esc(q.title||"未命名題目")+'</b><small>'+esc(q.difficulty||"未設定難度")+' · '+Number(q.points||100)+' 分</small></div></div>').join("")+'</div>'
+        : '<p class="contest-no-questions">尚未新增本場競賽題目</p>';
+      const adminActions=isAdmin?'<div class="contest-admin-actions"><button class="small-button" data-contest-add-question="'+esc(c.id)+'">＋ 新增本場題目</button><button class="small-button" data-contest-add-time="'+esc(c.id)+'">＋ 延長 30 分鐘</button><button class="small-button danger-button" data-contest-end="'+esc(c.id)+'">立即結束</button></div>':'';
+      return '<article class="competition-card '+(c.ended?'is-ended':'')+'"><div class="competition-card-top"><span class="contest-mode-label">'+(personal?'個人計時':'統一開賽')+'</span><span class="contest-status '+(active?'is-live':'is-closed')+'">'+status+'</span></div><h2>'+esc(c.title||"未命名競賽")+'</h2><p class="contest-meta">作答時限 '+duration+' 小時'+(personal?' · 開始後計時':' · '+(c.startAtMs?new Date(c.startAtMs).toLocaleString("zh-TW"):"未設定開賽時間"))+'</p>'+questionMarkup+'<div class="contest-card-footer">'+button+'</div>'+adminActions+'</article>';
     }).join("");
   } catch (error) { errorText(target,error); }
 }
@@ -455,40 +465,65 @@ $("#competition-form").addEventListener("submit", async event => {
   if (!isAdmin) return;
   const mode = $("#competition-mode").value;
   const startText = $("#competition-start").value;
-  if (mode === "unified" && !startText) {
-    $("#competition-error").textContent = "請設定統一開賽時間。";
-    return;
-  }
+  if (mode === "unified" && !startText) { $("#competition-error").textContent = "請設定統一開賽時間。"; return; }
   const data = {
-    title: $("#competition-title").value.trim(),
-    mode,
-    durationHours: Number($("#competition-duration").value),
+    title: $("#competition-title").value.trim(), mode,
+    durationHours: Number($("#competition-duration").value), extraMinutes: 0,
     startAtMs: mode === "unified" ? new Date(startText).getTime() : null,
-    questionIds: $("#competition-question-ids").value.split(",").map(x=>x.trim()).filter(Boolean),
-    published: true,
-    createdBy: currentUser.uid,
-    createdAt: serverTimestamp()
+    published: true, ended: false, createdBy: currentUser.uid, createdAt: serverTimestamp()
   };
   try {
-    await addDoc(collection(db,"competitions"),data);
-    $("#competition-form").reset();
-    $("#competition-duration").value = 2;
+    const ref=await addDoc(collection(db,"competitions"),data);
+    $("#competition-form").reset(); $("#competition-duration").value=2;
     $("#competition-start-wrap").classList.add("hidden");
-    $("#competition-error").textContent = "競賽已建立。";
+    $("#competition-error").textContent="競賽已建立。接著可在競賽卡片新增本場專屬題目。";
     await loadCompetitions();
   } catch(error) { errorText($("#competition-error"),error); }
 });
 $("#competition-list").addEventListener("click", async event => {
-  const button = event.target.closest("[data-start-contest]");
-  if (!button || !currentUser) return;
-  button.disabled = true;
+  const startButton=event.target.closest("[data-start-contest]");
+  const addQuestion=event.target.closest("[data-contest-add-question]");
+  const addTime=event.target.closest("[data-contest-add-time]");
+  const end=event.target.closest("[data-contest-end]");
+  if (startButton && currentUser) {
+    startButton.disabled=true;
+    try {
+      const id=startButton.dataset.startContest;
+      await setDoc(doc(db,"competitionStarts",id+"_"+currentUser.uid),{competitionId:id,userId:currentUser.uid,startedAtMs:Date.now(),createdAt:serverTimestamp()});
+      await loadCompetitions();
+    } catch(error) { alert("開始競賽失敗："+(error.message||"請確認 Firestore Rules")); }
+  }
+  if (addQuestion && isAdmin) {
+    $("#contest-question-competition-id").value=addQuestion.dataset.contestAddQuestion;
+    $("#contest-question-form").reset();
+    $("#contest-question-error").textContent="";
+    $("#contest-question-dialog").showModal();
+  }
+  if (addTime && isAdmin) {
+    const minutes=Number(prompt("要延長幾分鐘？", "30"));
+    if (!Number.isFinite(minutes)||minutes<=0||minutes>1440) return;
+    try {
+      const ref=doc(db,"competitions",addTime.dataset.contestAddTime);
+      const snap=await getDoc(ref); if(!snap.exists()) return;
+      await updateDoc(ref,{extraMinutes:Number(snap.data().extraMinutes||0)+minutes,updatedAt:serverTimestamp()});
+      await loadCompetitions();
+    } catch(error) { alert("延長時間失敗："+(error.message||"")); }
+  }
+  if (end && isAdmin) {
+    if (!confirm("確定立即結束這場競賽？學生將看到競賽已結束。")) return;
+    try { await updateDoc(doc(db,"competitions",end.dataset.contestEnd),{ended:true,endedAt:serverTimestamp(),updatedAt:serverTimestamp()}); await loadCompetitions(); }
+    catch(error) { alert("結束競賽失敗："+(error.message||"")); }
+  }
+});
+$("#contest-question-form").addEventListener("submit",async event=>{
+  event.preventDefault(); if(!isAdmin) return;
+  const competitionId=$("#contest-question-competition-id").value;
+  const data={title:$("#contest-question-title").value.trim(),difficulty:$("#contest-question-difficulty").value,points:Number($("#contest-question-points").value||100),description:$("#contest-question-description").value.trim(),sampleInput:$("#contest-question-input").value,sampleOutput:$("#contest-question-output").value,createdAt:serverTimestamp(),createdBy:currentUser.uid};
   try {
-    const id = button.dataset.startContest;
-    await setDoc(doc(db,"competitionStarts",id+"_"+currentUser.uid),{
-      competitionId:id,userId:currentUser.uid,startedAtMs:Date.now(),createdAt:serverTimestamp()
-    });
-    await loadCompetitions();
-  } catch(error) { alert("開始競賽失敗："+(error.message||"請確認 Firestore Rules")); }
+    await addDoc(collection(db,"competitions",competitionId,"contestQuestions"),data);
+    $("#contest-question-error").textContent="本場競賽題目已新增。";
+    $("#contest-question-form").reset(); $("#contest-question-dialog").close(); await loadCompetitions();
+  } catch(error) { errorText($("#contest-question-error"),error); }
 });
 
 async function loadSubmissions() {
