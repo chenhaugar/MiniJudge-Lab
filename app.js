@@ -259,21 +259,33 @@ async function runPython(question, submit = false) {
   const code = $("#python-code").value;
   button.disabled = true;
   result.className = "judge-result running";
-  result.textContent = "正在啟動 Python 並執行程式…";
+  result.textContent = "正在啟動 Python 並執行測試…";
   const started = performance.now();
   try {
     const pyodide = await getPyodide();
-    const input = question.sampleInput || "";
-    pyodide.globals.set("judge_input_text", input);
-    pyodide.globals.set("judge_user_code", code);
-    const output = await pyodide.runPythonAsync(`
+    let testCases = [{ label: "公開範例", input: question.sampleInput || "", expectedOutput: question.sampleOutput || "", points: 0, hidden: false }];
+    if (isAdmin) {
+      try {
+        const snap = await getDocs(collection(db, "questions", question.id, "privateTests"));
+        const privateCases = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+        if (privateCases.length) testCases = privateCases;
+        else if (!submit) $("#judge-runtime").textContent = "尚未建立自訂測資，改用公開範例測試";
+      } catch (error) {
+        console.warn("管理員測資讀取失敗：", error);
+        if (!submit) throw new Error("無法讀取管理員測資，請確認 Firestore Rules 已發布。");
+      }
+    }
+    const normalize = value => String(value).replace(/\\r\\n/g,"\\n").trim();
+    const results = [];
+    for (let index = 0; index < testCases.length; index++) {
+      const test = testCases[index];
+      pyodide.globals.set("judge_input_text", test.input || "");
+      pyodide.globals.set("judge_user_code", code);
+      const output = await pyodide.runPythonAsync(`
 import sys, io, traceback
 _judge_old_stdin, _judge_old_stdout, _judge_old_stderr = sys.stdin, sys.stdout, sys.stderr
-_judge_out = io.StringIO()
-_judge_err = io.StringIO()
-sys.stdin = io.StringIO(judge_input_text)
-sys.stdout = _judge_out
-sys.stderr = _judge_err
+_judge_out, _judge_err = io.StringIO(), io.StringIO()
+sys.stdin, sys.stdout, sys.stderr = io.StringIO(judge_input_text), _judge_out, _judge_err
 _judge_status = "ok"
 try:
     exec(compile(judge_user_code, "<student>", "exec"), {"__name__": "__main__"})
@@ -282,42 +294,41 @@ except BaseException:
     traceback.print_exc(file=_judge_err)
 finally:
     sys.stdin, sys.stdout, sys.stderr = _judge_old_stdin, _judge_old_stdout, _judge_old_stderr
-_judge_result = {"status": _judge_status, "output": _judge_out.getvalue(), "error": _judge_err.getvalue()}
-_judge_result
+{"status": _judge_status, "output": _judge_out.getvalue(), "error": _judge_err.getvalue()}
 `);
-    const actual = output.get("output") || "";
-    const error = output.get("error") || "";
-    const expected = question.sampleOutput || "";
-    const normalize = value => value.replace(/\r\n/g,"\n").trim();
-    const passed = output.get("status") === "ok" && normalize(actual) === normalize(expected);
+      const actual = output.get("output") || "";
+      const error = output.get("error") || "";
+      const passed = output.get("status") === "ok" && normalize(actual) === normalize(test.expectedOutput || "");
+      results.push({label:test.label || "測資 "+(index+1),actual,expected:test.expectedOutput || "",error,passed,points:Number(test.points || 0),hidden:!!test.hidden});
+      if (!passed && error) break;
+    }
     const elapsed = Math.round(performance.now() - started);
-    result.className = "judge-result " + (passed ? "accepted" : "wrong");
-    result.innerHTML = '<div class="result-title">' + (passed ? "✓ 範例測試通過" : (output.get("status") === "error" ? "✕ 程式執行錯誤" : "✕ 答案錯誤")) + '</div>' +
-      '<div class="result-meta">Python 3 · ' + elapsed + ' ms · 公開範例測試</div>' +
-      '<div class="result-columns"><section><h4>你的輸出</h4><pre>' + esc(actual || "（沒有輸出）") + '</pre></section>' +
-      '<section><h4>預期輸出</h4><pre>' + esc(expected || "（未設定範例輸出）") + '</pre></section></div>' +
-      (error ? '<h4>錯誤訊息</h4><pre class="error-output">' + esc(error) + '</pre>' : "");
+    const passedCount = results.filter(x => x.passed).length;
+    const score = results.reduce((sum,x) => sum + (x.passed ? x.points : 0),0);
+    const totalPoints = results.reduce((sum,x) => sum + x.points,0);
+    const allPassed = passedCount === testCases.length;
+    const firstError = results.find(x => x.error)?.error || "";
+    result.className = "judge-result " + (allPassed ? "accepted" : "wrong");
+    result.innerHTML = '<div class="result-title">' + (allPassed ? "✓ 全部測試通過" : (firstError ? "✕ 程式執行錯誤" : "✕ 尚有測資未通過")) + '</div>' +
+      '<div class="result-meta">' + passedCount + ' / ' + testCases.length + ' 組通過 · ' + (isAdmin ? "管理員自訂測資" : "公開範例") + ' · ' + elapsed + ' ms' + (isAdmin && totalPoints ? ' · 得分 ' + score + ' / ' + totalPoints : '') + '</div>' +
+      results.map((item,index) => '<section class="test-result-row"><strong>' + (item.passed ? '✓ ' : '✕ ') + esc(item.label) + (isAdmin && item.points ? ' · '+item.points+' 分' : '') + '</strong>' +
+        '<div class="result-columns"><section><h4>你的輸出</h4><pre>' + esc(item.actual || "（沒有輸出）") + '</pre></section>' +
+        (isAdmin || !item.hidden ? '<section><h4>預期輸出</h4><pre>' + esc(item.expected || "（空輸出）") + '</pre></section>' : '') + '</div>' +
+        (item.error ? '<h4>錯誤訊息</h4><pre class="error-output">' + esc(item.error) + '</pre>' : '') + '</section>').join("");
     $("#judge-runtime").textContent = "執行完成";
     if (submit) {
-      $("#submit-python").disabled = true;
       try {
         await addDoc(collection(db, "submissions"), {
-          userId: currentUser.uid,
-          questionId: question.id,
-          questionTitle: question.title || "未命名題目",
-          language: "python",
-          code,
-          verdict: passed ? "sample_passed" : (output.get("status") === "error" ? "runtime_error" : "wrong_answer"),
-          passed,
-          output: actual,
-          executionMs: elapsed,
+          userId: currentUser.uid, questionId: question.id, questionTitle: question.title || "未命名題目",
+          language: "python", code, verdict: allPassed ? "sample_passed" : (firstError ? "runtime_error" : "wrong_answer"),
+          passed: allPassed, output: results.map(x=>x.actual).join("\\n---\\n"), executionMs: elapsed,
           createdAt: serverTimestamp()
         });
         $("#judge-runtime").textContent = "提交紀錄已儲存";
         await loadSubmissions();
       } catch (saveError) {
         $("#judge-runtime").textContent = "測試完成，但紀錄儲存失敗：" + (saveError.message || "未知錯誤");
-      } finally { $("#submit-python").disabled = false; }
+      }
     }
   } catch (error) {
     result.className = "judge-result wrong";
