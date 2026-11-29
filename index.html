@@ -49,6 +49,7 @@
         <button class="nav-item active" data-page="dashboard" type="button"><span>⌂</span>總覽</button>
         <button class="nav-item" data-page="questions" type="button"><span>▤</span>題庫</button>
         <button class="nav-item" data-page="submissions" type="button"><span>◷</span>作答紀錄</button>
+        <button class="nav-item" data-page="competitions" type="button"><span>♜</span>競賽</button>
         <button id="admin-nav" class="nav-item hidden" data-page="manage" type="button"><span>⚙</span>題目管理</button>
         <div class="sidebar-bottom"><button id="sidebar-sign-out" class="nav-item" type="button"><span>↪</span>登出</button><small>MiniJudge-Lab · Beta</small></div>
       </aside>
@@ -72,6 +73,24 @@
           <div id="question-list" class="question-grid"></div>
         </section>
 
+        <section id="page-competitions" class="page-view hidden">
+          <div class="page-heading"><div><p class="eyebrow">CONTESTS</p><h1>競賽中心</h1><p class="muted">支援個人倒數與統一開賽兩種模式。</p></div></div>
+          <section id="competition-admin-panel" class="competition-panel hidden">
+            <h2>建立競賽</h2>
+            <form id="competition-form" class="competition-form">
+              <label>競賽名稱<input id="competition-title" required maxlength="100" placeholder="例如：Python 基礎挑戰賽"></label>
+              <div class="form-row">
+                <label>計時方式<select id="competition-mode"><option value="individual">個人倒數</option><option value="unified">統一開賽</option></select></label>
+                <label>作答時限（小時）<input id="competition-duration" type="number" min="1" max="24" value="2" required></label>
+              </div>
+              <label id="competition-start-wrap" class="hidden">統一開賽時間<input id="competition-start" type="datetime-local"></label>
+              <label>題目 ID（選填，多個以逗號分隔；空白代表全部已發布題目）<input id="competition-question-ids" placeholder="題目 ID"></label>
+              <button class="primary-button" type="submit">建立競賽</button>
+              <p id="competition-error" class="status-message"></p>
+            </form>
+          </section>
+          <div id="competition-list" class="competition-list"><div class="empty-state">正在載入競賽…</div></div>
+        </section>
         <section id="page-submissions" class="page-view hidden">
           <div class="page-heading"><div><p class="eyebrow">MY SUBMISSIONS</p><h1>作答紀錄</h1><p class="muted">查看你過去的 Python 練習提交結果。</p></div></div>
           <div id="submission-list" class="submission-list"><div class="empty-state">尚無作答紀錄。</div></div>
