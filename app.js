@@ -17,7 +17,7 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const $ = (s) => document.querySelector(s);
-let currentUser = null, isAdmin = false, questions = [], stopQuestionWatcher = null;
+let currentUser = null, isAdmin = false, questions = [], stopQuestionWatcher = null, stopCompetitionWatcher = null;
 let pyodidePromise = null, draftSaveTimer = null, activeDraftQuestionId = null;
 
 function esc(value = "") {
@@ -61,6 +61,7 @@ $("#continue-button").addEventListener("click", async () => {
   watchQuestionChanges();
   await loadSubmissions();
   await loadCompetitions();
+  watchCompetitionChanges();
   $("#competition-admin-panel").classList.toggle("hidden", !isAdmin);
   showPage("dashboard");
 });
@@ -69,6 +70,7 @@ onAuthStateChanged(auth, async user => {
   currentUser = user;
   if (!user) {
     isAdmin = false;
+    if (stopCompetitionWatcher) { stopCompetitionWatcher(); stopCompetitionWatcher = null; }
     $("#auth-screen").classList.remove("hidden");
     $("#app-screen").classList.add("hidden");
     $("#header-sign-out").classList.add("hidden");
@@ -413,6 +415,17 @@ $("#question-form").addEventListener("submit", async event => {
   finally { $("#save-question").disabled = false; }
 });
 
+
+function watchCompetitionChanges() {
+  if (stopCompetitionWatcher) stopCompetitionWatcher();
+  const source = isAdmin
+    ? collection(db, "competitions")
+    : query(collection(db, "competitions"), where("published", "==", true));
+  stopCompetitionWatcher = onSnapshot(source, () => {
+    // 管理員結束競賽或延長時間時，所有在線使用者同步更新卡片狀態。
+    loadCompetitions();
+  }, error => console.error("競賽即時同步失敗：", error));
+}
 
 async function loadCompetitions() {
   const target = $("#competition-list");
