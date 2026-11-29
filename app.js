@@ -1,6 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, collection, getDocs, query, where, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, getDocs, query, where, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { starterQuestions } from "./starter-questions.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAIraLqKY5vHuo1oXKHiOJbbFhDOGQDkpM",
@@ -16,7 +17,7 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const $ = (s) => document.querySelector(s);
-let currentUser = null, isAdmin = false, questions = [];
+let currentUser = null, isAdmin = false, questions = [], stopQuestionWatcher = null;
 let pyodidePromise = null;
 
 function esc(value = "") {
@@ -57,6 +58,7 @@ $("#continue-button").addEventListener("click", async () => {
   $("#nav-avatar").src = currentUser.photoURL || "";
   $("#admin-nav").classList.toggle("hidden", !isAdmin);
   await loadQuestions();
+  watchQuestionChanges();
   await loadSubmissions();
   showPage("dashboard");
 });
@@ -107,6 +109,45 @@ async function loadQuestions() {
     $("#question-list").classList.add("empty-state");
   }
 }
+function watchQuestionChanges() {
+  if (stopQuestionWatcher) stopQuestionWatcher();
+  const ref = isAdmin ? collection(db, "questions") : query(collection(db, "questions"), where("published", "==", true));
+  let firstSnapshot = true;
+  stopQuestionWatcher = onSnapshot(ref, snapshot => {
+    if (firstSnapshot) { firstSnapshot = false; return; }
+    if (snapshot.docChanges().length) $("#update-notice").classList.remove("hidden");
+  }, error => console.warn("題目更新監聽失敗：", error));
+}
+$("#refresh-questions").addEventListener("click", async () => {
+  await loadQuestions();
+  $("#update-notice").classList.add("hidden");
+});
+async function importStarterQuestions() {
+  if (!isAdmin) return;
+  const button = $("#import-starter-questions");
+  button.disabled = true;
+  button.textContent = "正在匯入…";
+  try {
+    let added = 0;
+    await Promise.all(starterQuestions.map(async (item, index) => {
+      const id = "starter-" + String(index + 1).padStart(3, "0");
+      const ref = doc(db, "questions", id);
+      const existing = await getDoc(ref);
+      if (existing.exists()) return;
+      await setDoc(ref, { ...item, published: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      added++;
+    }));
+    await loadQuestions();
+    alert(added ? "已新增 " + added + " 題練習題！" : "這 20 題已經匯入過了，沒有重複新增。");
+  } catch (error) {
+    alert("匯入失敗：" + (error.message || "請確認管理員權限。"));
+  } finally {
+    button.disabled = false;
+    button.textContent = "匯入 20 題練習題";
+  }
+}
+$("#import-starter-questions").addEventListener("click", importStarterQuestions);
+
 function card(q) {
   const tags = (q.tags || []).slice(0,3).map(t => '<span class="tag">' + esc(t) + '</span>').join("");
   return '<article class="question-card"><div class="question-card-top"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span></div><h3>' + esc(q.title || "未命名題目") + '</h3><p>' + esc((q.description || "").slice(0,105)) + '</p><div class="tag-row">' + tags + '<span class="tag">' + esc(q.category || "未分類") + '</span></div><div class="card-footer"><small>更新於 ' + dateText(q.updatedAt || q.createdAt) + '</small><button class="link-button" data-open-question="' + esc(q.id) + '" type="button">開始練習 →</button></div></article>';
