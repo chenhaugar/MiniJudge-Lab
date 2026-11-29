@@ -1,0 +1,22 @@
+export const starterQuestions = [
+  {title:"兩數相加",difficulty:"入門",category:"基礎輸入輸出",tags:["input","數學"],description:"讀入兩個整數，輸出它們的總和。\n\n輸入：兩個以空白分隔的整數。\n輸出：兩數總和。",sampleInput:"3 5\n",sampleOutput:"8\n"},
+  {title:"長方形面積",difficulty:"入門",category:"基礎輸入輸出",tags:["input","數學"],description:"讀入長方形的長與寬，輸出面積。",sampleInput:"4 6\n",sampleOutput:"24\n"},
+  {title:"攝氏轉華氏",difficulty:"入門",category:"基礎輸入輸出",tags:["公式"],description:"輸入攝氏溫度 C，輸出華氏溫度 F。公式：F = C × 9 / 5 + 32。輸出到小數點後 1 位。",sampleInput:"25\n",sampleOutput:"77.0\n"},
+  {title:"奇數還是偶數",difficulty:"入門",category:"條件判斷",tags:["if","餘數"],description:"輸入一個整數 N。若 N 是偶數輸出 EVEN，否則輸出 ODD。",sampleInput:"7\n",sampleOutput:"ODD\n"},
+  {title:"三數最大值",difficulty:"簡單",category:"條件判斷",tags:["if","max"],description:"輸入三個整數，輸出其中最大的數。",sampleInput:"8 2 11\n",sampleOutput:"11\n"},
+  {title:"成績等第",difficulty:"簡單",category:"條件判斷",tags:["if","分支"],description:"輸入 0 到 100 的整數分數。90 以上 A、80 到 89 B、70 到 79 C、60 到 69 D、其餘 F。",sampleInput:"85\n",sampleOutput:"B\n"},
+  {title:"1 到 N 的總和",difficulty:"簡單",category:"迴圈",tags:["for","累加"],description:"輸入正整數 N，計算 1 + 2 + ... + N。",sampleInput:"5\n",sampleOutput:"15\n"},
+  {title:"階乘計算",difficulty:"簡單",category:"迴圈",tags:["for","數學"],description:"輸入非負整數 N，輸出 N!。定義 0! = 1。",sampleInput:"5\n",sampleOutput:"120\n"},
+  {title:"九九乘法表指定列",difficulty:"簡單",category:"迴圈",tags:["for","格式化"],description:"輸入整數 N，依序輸出 N×1 到 N×9，每行格式為「N x i = 結果」。",sampleInput:"3\n",sampleOutput:"3 x 1 = 3\n3 x 2 = 6\n3 x 3 = 9\n3 x 4 = 12\n3 x 5 = 15\n3 x 6 = 18\n3 x 7 = 21\n3 x 8 = 24\n3 x 9 = 27\n"},
+  {title:"數字反轉",difficulty:"簡單",category:"迴圈",tags:["while","整數"],description:"輸入一個非負整數，輸出將數字順序反轉後的結果。反轉後的前導零不需保留。",sampleInput:"12030\n",sampleOutput:"3021\n"},
+  {title:"數列平均",difficulty:"簡單",category:"串列",tags:["list","平均"],description:"第一行輸入 N，第二行輸入 N 個整數。輸出平均值，四捨五入至小數點後 2 位。",sampleInput:"4\n2 4 6 8\n",sampleOutput:"5.00\n"},
+  {title:"找出最大值與最小值",difficulty:"簡單",category:"串列",tags:["list","min","max"],description:"第一行輸入 N，第二行輸入 N 個整數。輸出最大值與最小值，中間空一格。",sampleInput:"5\n7 2 9 1 5\n",sampleOutput:"9 1\n"},
+  {title:"字串反轉",difficulty:"入門",category:"字串",tags:["string","切片"],description:"輸入一行文字，輸出反轉後的文字。",sampleInput:"hello\n",sampleOutput:"olleh\n"},
+  {title:"母音計數",difficulty:"簡單",category:"字串",tags:["string","迴圈"],description:"輸入一行只含英文字母的字串，計算 a、e、i、o、u（不分大小寫）出現的總次數。",sampleInput:"Education\n",sampleOutput:"5\n"},
+  {title:"回文判斷",difficulty:"簡單",category:"字串",tags:["string","判斷"],description:"輸入一個字串，若正讀與反讀相同輸出 YES，否則輸出 NO。",sampleInput:"level\n",sampleOutput:"YES\n"},
+  {title:"質數判斷",difficulty:"中等",category:"數學",tags:["質數","迴圈"],description:"輸入整數 N。若 N 是質數輸出 YES，否則輸出 NO。小於 2 不算質數。",sampleInput:"17\n",sampleOutput:"YES\n"},
+  {title:"最大公因數",difficulty:"中等",category:"數學",tags:["GCD","while"],description:"輸入兩個非負整數，輸出它們的最大公因數。",sampleInput:"24 18\n",sampleOutput:"6\n"},
+  {title:"費波那契數列",difficulty:"中等",category:"數學",tags:["DP","迴圈"],description:"輸入 N，輸出費波那契數列第 N 項。定義 F(0)=0、F(1)=1。",sampleInput:"7\n",sampleOutput:"13\n"},
+  {title:"字元頻率統計",difficulty:"中等",category:"字典",tags:["dict","計數"],description:"輸入一行小寫英文字串，輸出字母 a 到 z 中出現次數最多的字母及次數。若有平手，輸出字母順序最前者。格式：字母 次數。",sampleInput:"banana\n",sampleOutput:"a 3\n"},
+  {title:"括號是否配對",difficulty:"中等",category:"堆疊",tags:["stack","字串"],description:"輸入只含 ()、[]、{} 的字串。若所有括號正確配對且順序合法，輸出 YES，否則輸出 NO。",sampleInput:"([]{})\n",sampleOutput:"YES\n"}
+];
