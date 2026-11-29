@@ -39,6 +39,14 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // 每位使用者只能讀寫自己的程式草稿，跨裝置仍可繼續作答。
+    match /codeDrafts/{draftId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create, update: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
     // 未明確開放的資料一律拒絕。
     match /{document=**} {
       allow read, write: if false;
