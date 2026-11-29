@@ -427,6 +427,12 @@ function watchCompetitionChanges() {
   }, error => console.error("競賽即時同步失敗：", error));
 }
 
+function watchCompetitionChanges() {
+  if (stopCompetitionWatcher) stopCompetitionWatcher();
+  const source = isAdmin ? collection(db, "competitions") : query(collection(db, "competitions"), where("published", "==", true));
+  stopCompetitionWatcher = onSnapshot(source, () => loadCompetitions(), error => console.error("競賽即時同步失敗：", error));
+}
+
 async function loadCompetitions() {
   const target = $("#competition-list");
   if (!currentUser) return;
@@ -434,19 +440,19 @@ async function loadCompetitions() {
   try {
     const snap = isAdmin ? await getDocs(collection(db, "competitions")) : await getDocs(query(collection(db, "competitions"), where("published", "==", true)));
     const items = snap.docs.map(d => ({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-    const visible = items.filter(c => isAdmin || c.published !== false);
+    const visible = items.filter(c => isAdmin || c.published === true);
     if (!visible.length) {
-      target.innerHTML = '<div class="empty-state">目前沒有競賽。管理員可以建立第一場競賽。</div>';
+      target.innerHTML = '<div class="empty-state">'+(isAdmin?'目前還沒有競賽。使用上方表單建立第一場，或先儲存為草稿。':'目前沒有開放中的競賽。')+'</div>';
       return;
     }
     const starts = await Promise.all(visible.map(async c => {
       if (c.mode !== "individual") return null;
-      const snap = await getDoc(doc(db,"competitionStarts",c.id+"_"+currentUser.uid));
-      return snap.exists() ? snap.data() : null;
+      const startSnap = await getDoc(doc(db,"competitionStarts",c.id+"_"+currentUser.uid));
+      return startSnap.exists() ? startSnap.data() : null;
     }));
     const contestQuestions = await Promise.all(visible.map(async c => {
-      const snap = await getDocs(collection(db,"competitions",c.id,"contestQuestions"));
-      return snap.docs.map(d=>({id:d.id,...d.data()}));
+      const qSnap = await getDocs(collection(db,"competitions",c.id,"contestQuestions"));
+      return qSnap.docs.map(d=>({id:d.id,...d.data()}));
     }));
     target.innerHTML = visible.map((c,i) => {
       const duration = Number(c.durationHours || 2) + Number(c.extraMinutes || 0)/60;
@@ -454,50 +460,65 @@ async function loadCompetitions() {
       const startedAt = personal ? starts[i]?.startedAtMs : Number(c.startAtMs || 0);
       const endAt = startedAt ? startedAt + duration*3600000 : 0;
       const now = Date.now();
-      const status = c.ended ? "管理員已結束" : personal
+      const status = c.published !== true ? "草稿" : c.ended ? "管理員已結束" : personal
         ? (!startedAt ? "尚未開始" : now >= endAt ? "已結束" : "進行中")
         : (now < Number(c.startAtMs||0) ? "等待開賽" : now >= endAt ? "已結束" : "進行中");
-      const active = !c.ended && status !== "已結束";
-      const button = !active ? '<span class="contest-state-closed">競賽已結束</span>' :
+      const active = c.published === true && !c.ended && status !== "已結束";
+      const button = c.published !== true ? '<span class="contest-state-closed">尚未發布</span>' : !active ? '<span class="contest-state-closed">競賽已結束</span>' :
         personal && !startedAt ? '<button class="primary-button" data-start-contest="'+esc(c.id)+'" type="button">開始我的倒數</button>' :
         '<span class="contest-countdown">'+(endAt ? '剩餘 '+Math.max(0,Math.ceil((endAt-now)/60000))+' 分鐘' : '等待開賽')+'</span>';
       const qlist=contestQuestions[i]||[];
       const questionMarkup=qlist.length
         ? '<div class="contest-question-list"><strong>本場專屬題目 · '+qlist.length+' 題</strong>'+qlist.map((q,n)=>'<div class="contest-question-item"><span class="contest-q-number">'+String(n+1).padStart(2,"0")+'</span><div><b>'+esc(q.title||"未命名題目")+'</b><small>'+esc(q.difficulty||"未設定難度")+' · '+Number(q.points||100)+' 分</small></div></div>').join("")+'</div>'
-        : '<p class="contest-no-questions">尚未新增本場競賽題目</p>';
-      const adminActions=isAdmin?'<div class="contest-admin-actions"><button class="small-button" data-contest-add-question="'+esc(c.id)+'">＋ 新增本場題目</button><button class="small-button" data-contest-add-time="'+esc(c.id)+'">＋ 延長 30 分鐘</button><button class="small-button danger-button" data-contest-end="'+esc(c.id)+'">立即結束</button></div>':'';
-      return '<article class="competition-card '+(c.ended?'is-ended':'')+'"><div class="competition-card-top"><span class="contest-mode-label">'+(personal?'個人計時':'統一開賽')+'</span><span class="contest-status '+(active?'is-live':'is-closed')+'">'+status+'</span></div><h2>'+esc(c.title||"未命名競賽")+'</h2><p class="contest-meta">作答時限 '+duration+' 小時'+(personal?' · 開始後計時':' · '+(c.startAtMs?new Date(c.startAtMs).toLocaleString("zh-TW"):"未設定開賽時間"))+'</p>'+questionMarkup+'<div class="contest-card-footer">'+button+'</div>'+adminActions+'</article>';
+        : '<p class="contest-no-questions">還沒有題目，按「新增本場題目」開始出題</p>';
+      const adminActions=isAdmin?'<div class="contest-admin-actions"><button class="small-button contest-edit-action" data-contest-edit="'+esc(c.id)+'" type="button">編輯設定</button><button class="small-button" data-contest-add-question="'+esc(c.id)+'" type="button">＋ 新增本場題目</button><button class="small-button" data-contest-add-time="'+esc(c.id)+'" type="button" '+(c.published!==true||c.ended?'disabled':'')+'>延長時間</button>'+(c.published===true?'<button class="small-button" data-contest-unpublish="'+esc(c.id)+'" type="button">取消發布</button>':'<button class="small-button contest-publish-action" data-contest-publish="'+esc(c.id)+'" type="button">發布給學生</button>')+(c.published===true&&!c.ended?'<button class="small-button danger-button" data-contest-end="'+esc(c.id)+'" type="button">立即結束</button>':'')+'</div>':'';
+      return '<article class="competition-card '+(c.ended?'is-ended':'')+'"><div class="competition-card-top"><span class="contest-mode-label">'+(personal?'個人計時':'統一開賽')+'</span><span class="contest-status '+(c.published!==true?'is-draft':active?'is-live':'is-closed')+'">'+status+'</span></div><h2>'+esc(c.title||"未命名競賽")+'</h2><p class="contest-meta">作答時限 '+duration+' 小時'+(personal?' · 開始後計時':' · '+(c.startAtMs?new Date(c.startAtMs).toLocaleString("zh-TW"):"未設定開賽時間"))+'</p>'+questionMarkup+'<div class="contest-card-footer">'+button+'</div>'+adminActions+'</article>';
     }).join("");
   } catch (error) { errorText(target,error); }
 }
 $("#competition-mode").addEventListener("change", () => {
   $("#competition-start-wrap").classList.toggle("hidden", $("#competition-mode").value !== "unified");
 });
-$("#competition-form").addEventListener("submit", async event => {
-  event.preventDefault();
+async function saveCompetition(publish) {
   if (!isAdmin) return;
-  const mode = $("#competition-mode").value;
-  const startText = $("#competition-start").value;
-  if (mode === "unified" && !startText) { $("#competition-error").textContent = "請設定統一開賽時間。"; return; }
-  const data = {
-    title: $("#competition-title").value.trim(), mode,
-    durationHours: Number($("#competition-duration").value), extraMinutes: 0,
-    startAtMs: mode === "unified" ? new Date(startText).getTime() : null,
-    published: true, ended: false, createdBy: currentUser.uid, createdAt: serverTimestamp()
+  const mode=$("#competition-mode").value;
+  const startText=$("#competition-start").value;
+  if (mode==="unified" && !startText) { $("#competition-error").textContent="統一開賽模式請設定開賽時間。"; return; }
+  const title=$("#competition-title").value.trim();
+  if (!title) { $("#competition-error").textContent="請輸入競賽名稱。"; $("#competition-title").focus(); return; }
+  const editId=$("#competition-edit-id").value;
+  const data={
+    title,mode,durationHours:Number($("#competition-duration").value),
+    startAtMs:mode==="unified"?new Date(startText).getTime():null,
+    published:!!publish,updatedAt:serverTimestamp()
   };
+  if (!editId) Object.assign(data,{extraMinutes:0,ended:false,createdBy:currentUser.uid,createdAt:serverTimestamp()});
+  $("#competition-save-draft").disabled=true; $("#competition-publish").disabled=true;
+  $("#competition-error").textContent="正在儲存…";
   try {
-    const ref=await addDoc(collection(db,"competitions"),data);
-    $("#competition-form").reset(); $("#competition-duration").value=2;
-    $("#competition-start-wrap").classList.add("hidden");
-    $("#competition-error").textContent="競賽已建立。接著可在競賽卡片新增本場專屬題目。";
+    if(editId) await updateDoc(doc(db,"competitions",editId),data);
+    else await addDoc(collection(db,"competitions"),data);
+    $("#competition-form").reset(); $("#competition-edit-id").value="";
+    $("#competition-duration").value=2; $("#competition-start-wrap").classList.add("hidden");
+    $("#competition-form-mode").textContent="建立競賽";
+    $("#competition-save-draft").textContent="儲存草稿";
+    $("#competition-publish").textContent="建立並發布";
+    $("#competition-error").textContent=publish?"競賽已發布。":"草稿已儲存；你可以在下方卡片新增題目。";
     await loadCompetitions();
   } catch(error) { errorText($("#competition-error"),error); }
-});
+  finally { $("#competition-save-draft").disabled=false; $("#competition-publish").disabled=false; }
+}
+$("#competition-form").addEventListener("submit",event=>event.preventDefault());
+$("#competition-save-draft").addEventListener("click",()=>saveCompetition(false));
+$("#competition-publish").addEventListener("click",()=>saveCompetition(true));
 $("#competition-list").addEventListener("click", async event => {
   const startButton=event.target.closest("[data-start-contest]");
   const addQuestion=event.target.closest("[data-contest-add-question]");
   const addTime=event.target.closest("[data-contest-add-time]");
   const end=event.target.closest("[data-contest-end]");
+  const edit=event.target.closest("[data-contest-edit]");
+  const publish=event.target.closest("[data-contest-publish]");
+  const unpublish=event.target.closest("[data-contest-unpublish]");
   if (startButton && currentUser) {
     startButton.disabled=true;
     try {
@@ -505,6 +526,29 @@ $("#competition-list").addEventListener("click", async event => {
       await setDoc(doc(db,"competitionStarts",id+"_"+currentUser.uid),{competitionId:id,userId:currentUser.uid,startedAtMs:Date.now(),createdAt:serverTimestamp()});
       await loadCompetitions();
     } catch(error) { alert("開始競賽失敗："+(error.message||"請確認 Firestore Rules")); }
+  }
+  if (edit && isAdmin) {
+    try {
+      const snap=await getDoc(doc(db,"competitions",edit.dataset.contestEdit));
+      if(!snap.exists()) return;
+      const c=snap.data();
+      $("#competition-edit-id").value=edit.dataset.contestEdit;
+      $("#competition-title").value=c.title||"";
+      $("#competition-mode").value=c.mode||"individual";
+      $("#competition-duration").value=c.durationHours||2;
+      $("#competition-start").value=c.startAtMs?new Date(c.startAtMs).toISOString().slice(0,16):"";
+      $("#competition-start-wrap").classList.toggle("hidden",c.mode!=="unified");
+      $("#competition-form-mode").textContent="編輯競賽設定";
+      $("#competition-save-draft").textContent="儲存為草稿";
+      $("#competition-publish").textContent=c.published===true?"儲存並維持發布":"儲存並發布";
+      $("#competition-error").textContent="正在編輯："+(c.title||"未命名競賽");
+      $("#competition-form").scrollIntoView({behavior:"smooth",block:"center"});
+    } catch(error) { alert("讀取競賽失敗："+(error.message||"")); }
+  }
+  if ((publish||unpublish) && isAdmin) {
+    const id=(publish||unpublish).dataset.contestPublish||(publish||unpublish).dataset.contestUnpublish;
+    try { await updateDoc(doc(db,"competitions",id),{published:!!publish,updatedAt:serverTimestamp()}); await loadCompetitions(); }
+    catch(error) { alert("更新發布狀態失敗："+(error.message||"")); }
   }
   if (addQuestion && isAdmin) {
     $("#contest-question-competition-id").value=addQuestion.dataset.contestAddQuestion;
