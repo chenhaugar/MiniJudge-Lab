@@ -217,6 +217,7 @@ async function openDetail(id) {
     if (draftSaveTimer) clearTimeout(draftSaveTimer);
     saveCodeDraft(q.id);
   });
+  if (isAdmin) $("#run-python").textContent = "測試全部自訂測資";
   $("#run-python").addEventListener("click", () => runPython(q, false));
   $("#submit-python").addEventListener("click", () => runPython(q, true));
   showPage("detail");
@@ -303,7 +304,6 @@ finally:
       const error = output.get("error") || "";
       const passed = output.get("status") === "ok" && normalize(actual) === normalize(test.expectedOutput || "");
       results.push({label:test.label || "測資 "+(index+1),actual,expected:test.expectedOutput || "",error,passed,points:Number(test.points || 0),hidden:!!test.hidden});
-      if (!passed && error) break;
     }
     const elapsed = Math.round(performance.now() - started);
     const passedCount = results.filter(x => x.passed).length;
