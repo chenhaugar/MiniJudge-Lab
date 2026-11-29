@@ -18,7 +18,7 @@ const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 const $ = (s) => document.querySelector(s);
 let currentUser = null, isAdmin = false, questions = [], stopQuestionWatcher = null;
-let pyodidePromise = null;
+let pyodidePromise = null, draftSaveTimer = null, activeDraftQuestionId = null;
 
 function esc(value = "") {
   return String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -186,20 +186,51 @@ $("#question-search").addEventListener("input", renderStudentList);
 $("#difficulty-filter").addEventListener("change", renderStudentList);
 $("#back-to-questions").addEventListener("click", () => showPage("questions"));
 
-function openDetail(id) {
+async function openDetail(id) {
   const q = questions.find(item => item.id === id);
   if (!q) return;
+  activeDraftQuestionId = id;
+  if (draftSaveTimer) clearTimeout(draftSaveTimer);
+  let savedCode = "";
+  try {
+    const draft = await getDoc(doc(db, "codeDrafts", currentUser.uid + "_" + id));
+    if (draft.exists()) savedCode = draft.data().code || "";
+  } catch (error) { console.warn("讀取程式草稿失敗：", error); }
+  if (activeDraftQuestionId !== id) return;
   $("#question-detail").innerHTML = '<div class="detail-meta"><span class="difficulty">' + esc(q.difficulty || "入門") + '</span><span class="tag">' + esc(q.category || "未分類") + '</span></div><h1>' + esc(q.title) + '</h1><div class="detail-description">' + esc(q.description || "").replace(/\n/g,"<br>") + '</div>' +
     '<div class="sample-grid"><section><h3>範例輸入</h3><pre>' + esc(q.sampleInput || "（無範例）") + '</pre></section><section><h3>範例輸出</h3><pre>' + esc(q.sampleOutput || "（無範例）") + '</pre></section></div>' +
     '<section class="python-judge"><div class="judge-heading"><div><p class="eyebrow">PYTHON 3</p><h2>程式作答</h2></div><span class="language-pill">Python</span></div>' +
     '<p class="muted">請使用標準輸入 input() 讀取資料，並使用 print() 輸出答案。</p>' +
-    '<textarea id="python-code" spellcheck="false" aria-label="Python 程式碼" placeholder="# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)" rows="13"># 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)</textarea>' +
+    '<textarea id="python-code" spellcheck="false" aria-label="Python 程式碼" placeholder="# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)" rows="13">' + esc(savedCode || "# 在這裡輸入 Python 程式碼\ntext = input()\nprint(text)") + '</textarea><p id="draft-status" class="muted">程式碼會自動儲存，下次開啟仍會保留。</p>' +
     '<div class="judge-actions"><button id="run-python" class="secondary-button" type="button">▶ 執行測試</button><button id="submit-python" class="primary-button" type="button">提交答案</button><span id="judge-runtime" class="muted">首次啟動需下載 Python 執行環境</span></div>' +
     '<div id="judge-result" class="judge-result" aria-live="polite">執行結果會顯示在這裡。</div></section>' +
     '<p class="muted judge-disclaimer">目前為瀏覽器端 Python 練習模式，只測試公開範例，不具備隱藏測資保護或正式競賽安全隔離。提交紀錄只代表公開範例測試結果。</p>';
+  $("#python-code").addEventListener("input", () => {
+    $("#draft-status").textContent = "正在儲存程式碼…";
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(() => saveCodeDraft(q.id), 700);
+  });
+  $("#python-code").addEventListener("blur", () => {
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    saveCodeDraft(q.id);
+  });
   $("#run-python").addEventListener("click", () => runPython(q, false));
   $("#submit-python").addEventListener("click", () => runPython(q, true));
   showPage("detail");
+}
+
+async function saveCodeDraft(questionId) {
+  if (!currentUser || activeDraftQuestionId !== questionId || !$("#python-code")) return;
+  const code = $("#python-code").value;
+  try {
+    await setDoc(doc(db, "codeDrafts", currentUser.uid + "_" + questionId), {
+      userId: currentUser.uid, questionId, code, updatedAt: serverTimestamp()
+    });
+    if (activeDraftQuestionId === questionId) $("#draft-status").textContent = "✓ 程式碼已儲存";
+  } catch (error) {
+    if (activeDraftQuestionId === questionId) $("#draft-status").textContent = "自動儲存失敗，請確認 Firebase 權限";
+    console.warn("儲存程式草稿失敗：", error);
+  }
 }
 
 async function getPyodide() {
