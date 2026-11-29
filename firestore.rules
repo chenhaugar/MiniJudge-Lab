@@ -47,6 +47,20 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
 
+    // 競賽由管理員建立；已發布競賽可供登入使用者查看。
+    match /competitions/{competitionId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.published == true);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // 個人倒數起始紀錄：每位使用者只能建立及讀取自己的紀錄。
+    match /competitionStarts/{startId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     // 未明確開放的資料一律拒絕。
     match /{document=**} {
       allow read, write: if false;
