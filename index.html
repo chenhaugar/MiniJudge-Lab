@@ -76,15 +76,19 @@
         <section id="page-competitions" class="page-view hidden">
           <div class="contest-hero"><div><p class="eyebrow">MINIJUDGE · CONTEST ARENA</p><h1>競賽中心</h1><p>獨立命題、限時挑戰，打造自己的程式競賽。</p></div><div class="contest-hero-mark">⌁<span>CODE<br>CHALLENGE</span></div></div>
           <section id="competition-admin-panel" class="competition-panel hidden">
-            <div class="contest-panel-heading"><div><p class="eyebrow">ADMIN CONTROL</p><h2>建立新競賽</h2><p class="muted">競賽題目獨立管理，不會混入一般題庫。</p></div><span class="contest-admin-pill">管理員控制台</span></div>
-            <form id="competition-form" class="competition-form">
-              <label>競賽名稱<input id="competition-title" required maxlength="100" placeholder="例如：2026 Python 程式挑戰賽"></label>
-              <div class="form-row">
-                <label>計時方式<select id="competition-mode"><option value="individual">個人倒數</option><option value="unified">統一開賽</option></select></label>
+            <div class="contest-panel-heading"><div><p class="eyebrow">ADMIN CONTROL</p><h2>建立新競賽</h2><p class="muted">建立後可先存草稿，再新增本場題目；準備完成才發布給學生。</p></div><span class="contest-admin-pill">管理員控制台</span></div>
+            <form id="competition-form" class="competition-form contest-builder">
+              <input id="competition-edit-id" type="hidden">
+              <div class="contest-builder-grid">
+                <label class="contest-field-wide">競賽名稱<input id="competition-title" required maxlength="100" placeholder="例如：2026 Python 程式挑戰賽"></label>
+                <label>計時方式<select id="competition-mode"><option value="individual">個人倒數（學生自行開始）</option><option value="unified">統一開賽（指定時間開始）</option></select></label>
                 <label>作答時限（小時）<input id="competition-duration" type="number" min="1" max="24" value="2" required></label>
+                <label id="competition-start-wrap" class="hidden contest-field-wide">統一開賽時間<input id="competition-start" type="datetime-local"></label>
               </div>
-              <label id="competition-start-wrap" class="hidden">統一開賽時間<input id="competition-start" type="datetime-local"></label>
-              <button class="primary-button" type="submit">＋ 建立競賽</button>
+              <div class="contest-builder-footer">
+                <div><strong id="competition-form-mode">建立競賽</strong><small>先存草稿，新增題目並確認內容後再發布。</small></div>
+                <div class="contest-builder-actions"><button id="competition-save-draft" class="secondary-button" type="button">儲存草稿</button><button id="competition-publish" class="primary-button" type="button">建立並發布</button></div>
+              </div>
               <p id="competition-error" class="status-message"></p>
             </form>
           </section>
