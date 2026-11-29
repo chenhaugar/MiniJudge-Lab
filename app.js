@@ -428,7 +428,9 @@ async function loadCompetitions() {
       const startedAt = personal ? starts[i]?.startedAtMs : Number(c.startAtMs || 0);
       const endAt = startedAt ? startedAt + duration*3600000 : 0;
       const now = Date.now();
-      const status = endAt && now >= endAt ? "已結束" : startedAt && now < endAt ? "進行中" : personal ? "尚未開始" : now < Number(c.startAtMs||0) ? "等待開賽" : "進行中";
+      const status = personal
+        ? (!startedAt ? "尚未開始" : now >= endAt ? "已結束" : "進行中")
+        : (now < Number(c.startAtMs||0) ? "等待開賽" : now >= endAt ? "已結束" : "進行中");
       const button = status === "已結束" ? '<button class="small-button" disabled>競賽已結束</button>' :
         personal && !startedAt ? '<button class="primary-button" data-start-contest="'+esc(c.id)+'" type="button">開始我的倒數</button>' :
         '<span class="tag">'+(endAt ? '剩餘 '+Math.max(0,Math.ceil((endAt-now)/60000))+' 分鐘' : '等待開賽')+'</span>';
