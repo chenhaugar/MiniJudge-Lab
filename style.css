@@ -270,3 +270,9 @@ button:focus-visible { outline: 3px solid rgba(112, 167, 255, .65); outline-offs
 #tests-dialog{max-height:90vh;overflow:auto}
 #tests-dialog form{padding-bottom:5px}
 @media(max-width:520px){.private-test-row{align-items:flex-start;flex-direction:column}}
+
+/* Live question updates and starter import controls */
+.update-notice { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 15px; margin:0 0 22px; border:1px solid rgba(112,167,255,.35); border-radius:10px; color:#d9e8ff; background:rgba(55,108,190,.16); font-size:12px; }
+.admin-heading-actions { display:flex; align-items:center; gap:10px; }
+.admin-heading-actions .secondary-button { width:auto; margin:0; padding:0 14px; }
+@media(max-width:620px) { .admin-heading-actions { width:100%; flex-direction:column; align-items:stretch; } .admin-heading-actions button { width:100% !important; } .update-notice { align-items:flex-start; flex-direction:column; } }
