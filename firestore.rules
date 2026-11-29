@@ -53,6 +53,13 @@ service cloud.firestore {
     match /competitions/{competitionId} {
       allow read: if isAdmin() || (signedIn() && resource.data.published == true);
       allow create, update, delete: if isAdmin();
+
+      // 每場競賽自己的題目，與一般 questions 題庫完全分開。
+      match /contestQuestions/{questionId} {
+        allow read: if isAdmin() || (signedIn()
+          && get(/databases/$(database)/documents/competitions/$(competitionId)).data.published == true);
+        allow create, update, delete: if isAdmin();
+      }
     }
 
     // 個人倒數起始紀錄：每位使用者只能建立及讀取自己的紀錄。
