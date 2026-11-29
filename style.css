@@ -276,3 +276,14 @@ button:focus-visible { outline: 3px solid rgba(112, 167, 255, .65); outline-offs
 .admin-heading-actions { display:flex; align-items:center; gap:10px; }
 .admin-heading-actions .secondary-button { width:auto; margin:0; padding:0 14px; }
 @media(max-width:620px) { .admin-heading-actions { width:100%; flex-direction:column; align-items:stretch; } .admin-heading-actions button { width:100% !important; } .update-notice { align-items:flex-start; flex-direction:column; } }
+
+/* Contest center */
+.competition-panel,.competition-card { background:var(--panel,rgba(255,255,255,.03)); border:1px solid var(--border,rgba(255,255,255,.1)); border-radius:14px; padding:20px; margin-bottom:18px; }
+.competition-panel h2 { margin:0 0 16px; }
+.competition-form { display:grid; gap:14px; }
+.competition-form label { display:grid; gap:7px; color:var(--muted,#9ba8ba); font-size:13px; }
+.competition-form input,.competition-form select { width:100%; min-width:0; }
+.competition-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+.competition-card h2 { margin:12px 0 8px; font-size:18px; }
+.competition-card-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.test-result-row { margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,.1); }
