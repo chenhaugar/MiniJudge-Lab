@@ -327,3 +327,21 @@ button:focus-visible { outline: 3px solid rgba(112, 167, 255, .65); outline-offs
 .contest-admin-actions .small-button{font-size:10px}
 .contest-question-dialog{max-width:700px}
 @media(max-width:560px){.contest-hero{padding:25px 20px}.contest-hero-mark{width:75px;height:75px;border-radius:20px;font-size:35px}.contest-panel-heading{align-items:flex-start;flex-direction:column}.contest-section-heading{align-items:flex-start;flex-direction:column}.competition-card{padding:18px}}
+
+/* Contest builder workflow */
+.contest-builder{gap:18px}
+.contest-builder-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(190px,1fr) minmax(150px,.7fr);gap:14px}
+.contest-builder-grid .contest-field-wide{grid-column:1/-1}
+.contest-builder-grid label{display:grid;gap:8px;color:#aab9ce;font-size:12px}
+.contest-builder-grid input,.contest-builder-grid select{width:100%;min-width:0}
+.contest-builder-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;border:1px solid rgba(130,170,225,.16);border-radius:12px;background:rgba(4,13,26,.32)}
+.contest-builder-footer strong,.contest-builder-footer small{display:block}
+.contest-builder-footer strong{font-size:13px;color:#e5efff}
+.contest-builder-footer small{margin-top:5px;color:#8295af;font-size:11px}
+.contest-builder-actions{display:flex;gap:9px;flex-wrap:wrap}
+.contest-builder-actions button{width:auto;margin:0}
+.contest-admin-actions .contest-publish-action{color:#9be0b7;border-color:rgba(95,190,135,.3)}
+.contest-admin-actions .contest-edit-action{color:#b9d2f6}
+.contest-status.is-draft{color:#f3cb86;background:rgba(180,130,40,.12);border:1px solid rgba(210,160,70,.2)}
+.contest-draft-hint{margin:8px 0 0;color:#c9a96d;font-size:11px}
+@media(max-width:720px){.contest-builder-grid{grid-template-columns:1fr}.contest-builder-grid .contest-field-wide{grid-column:auto}.contest-builder-footer{align-items:stretch;flex-direction:column}.contest-builder-actions{display:grid;grid-template-columns:1fr 1fr}.contest-builder-actions button{width:100%}}
