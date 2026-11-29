@@ -54,6 +54,7 @@
       </aside>
 
       <div class="workspace">
+        <div id="update-notice" class="update-notice hidden" role="status"><span>題目有更新，建議重新整理以載入最新內容。</span><button id="refresh-questions" class="small-button" type="button">重新整理題目</button></div>
         <section id="page-dashboard" class="page-view">
           <div class="page-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h1>學習總覽</h1><p class="muted">歡迎使用 MiniJudge-Lab，開始今天的程式練習。</p></div></div>
           <div class="stat-grid">
@@ -77,7 +78,7 @@
         </section>
 
         <section id="page-manage" class="page-view hidden">
-          <div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>題目管理</h1><p class="muted">建立、編輯及管理平台題目。</p></div><button id="new-question-button" class="primary-button" type="button">＋ 新增題目</button></div>
+          <div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>題目管理</h1><p class="muted">建立、編輯及管理平台題目。</p></div><div class="admin-heading-actions"><button id="import-starter-questions" class="secondary-button" type="button">匯入 20 題練習題</button><button id="new-question-button" class="primary-button" type="button">＋ 新增題目</button></div></div>
           <div class="admin-summary"><span>題目總數</span><strong id="admin-question-count">0</strong><span class="muted">包含草稿與已發布題目</span></div>
           <div id="admin-question-list" class="admin-list"></div>
         </section>
