@@ -1,161 +1,35 @@
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="MiniJudge-Lab 程式題庫與測驗平台">
-  <title>MiniJudge-Lab｜程式題庫與測驗平台</title>
-  <link rel="stylesheet" href="./style.css">
-</head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="./"><span class="brand-mark">M</span><span>MiniJudge<span class="brand-light">-Lab</span></span></a>
-    <div class="topbar-right"><span class="version-label">BETA</span><button id="header-sign-out" class="text-button hidden" type="button">登出</button></div>
-  </header>
-
-  <main>
-    <section id="auth-screen" class="auth-screen">
-      <div class="auth-intro">
-        <div class="eyebrow"><span class="eyebrow-dot"></span> ONLINE PROGRAMMING QUIZ PLATFORM</div>
-        <h1>讓每一次練習，<br><span>都成為進步。</span></h1>
-        <p class="hero-description">整合程式題庫、線上測驗與題目管理，打造清楚、方便的程式學習空間。</p>
-        <div class="feature-row"><div class="feature"><span class="feature-icon">⌘</span>程式題庫</div><div class="feature"><span class="feature-icon">✓</span>線上測驗</div><div class="feature"><span class="feature-icon">▦</span>題目管理</div></div>
-      </div>
-      <section class="login-card">
-        <div class="card-topline"></div>
-        <div id="signed-out-view">
-          <div class="card-icon">⌘</div><p class="card-kicker">WELCOME TO MINIJUDGE-LAB</p>
-          <h2>登入平台</h2><p class="card-description">使用 Google 帳號登入，開始你的程式練習。</p>
-          <button id="google-sign-in" class="google-button" type="button"><span class="google-g">G</span><span>使用 Google 帳號登入</span></button>
-          <p id="auth-message" class="status-message" role="status"></p>
-          <p class="privacy-note">登入僅用於識別帳號，不會取得你的 Google 密碼。</p>
-        </div>
-        <div id="signed-in-view" class="hidden">
-          <img id="user-avatar" class="user-avatar" alt="使用者頭像">
-          <p class="card-kicker">ACCOUNT</p><h2 id="user-name">歡迎回來</h2><p id="user-email" class="user-email"></p>
-          <div id="role-status" class="role-status">正在確認帳號權限…</div>
-          <div class="uid-panel"><div class="uid-heading">Firebase UID</div><code id="user-uid"></code><button id="copy-uid" class="copy-button" type="button">複製 UID</button></div>
-          <p id="auth-message-signed-in" class="status-message"></p>
-          <button id="continue-button" class="primary-button full-button" type="button">進入平台</button>
-        </div>
-      </section>
-    </section>
-
-    <section id="app-screen" class="app-screen hidden">
-      <aside class="sidebar">
-        <div class="side-user"><img id="nav-avatar" alt=""><div><strong id="nav-name">使用者</strong><small id="nav-role">一般使用者</small></div></div>
-        <div class="side-label">工作區</div>
-        <button class="nav-item active" data-page="dashboard" type="button"><span>⌂</span>總覽</button>
-        <button class="nav-item" data-page="questions" type="button"><span>▤</span>題庫</button>
-        <button class="nav-item" data-page="submissions" type="button"><span>◷</span>作答紀錄</button>
-        <button class="nav-item" data-page="competitions" type="button"><span>♜</span>競賽</button>
-        <button id="admin-nav" class="nav-item hidden" data-page="manage" type="button"><span>⚙</span>題目管理</button>
-        <div class="sidebar-bottom"><button id="sidebar-sign-out" class="nav-item" type="button"><span>↪</span>登出</button><small>MiniJudge-Lab · Beta</small></div>
-      </aside>
-
-      <div class="workspace">
-        <div id="update-notice" class="update-notice hidden" role="status"><span>題目有更新，建議重新整理以載入最新內容。</span><button id="refresh-questions" class="small-button" type="button">重新整理題目</button></div>
-        <section id="page-dashboard" class="page-view">
-          <div class="page-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h1>學習總覽</h1><p class="muted">歡迎使用 MiniJudge-Lab，開始今天的程式練習。</p></div></div>
-          <div class="stat-grid">
-            <article class="stat-card"><span>目前題庫</span><strong id="stat-total">—</strong><small>可瀏覽的題目</small></article>
-            <article class="stat-card"><span>已發布題目</span><strong id="stat-published">—</strong><small>學生可見</small></article>
-            <article class="stat-card"><span>帳號權限</span><strong id="stat-role">—</strong><small>由 Firebase 驗證</small></article>
-          </div>
-          <div class="section-heading"><div><h2>最近更新</h2><p class="muted">最新加入題庫的題目</p></div><button class="link-button" data-go="questions" type="button">查看全部 →</button></div>
-          <div id="recent-questions" class="question-grid"></div>
-        </section>
-
-        <section id="page-questions" class="page-view hidden">
-          <div class="page-heading"><div><p class="eyebrow">PROBLEM LIBRARY</p><h1>程式題庫</h1><p class="muted">瀏覽題目，練習你的程式思考能力。</p></div></div>
-          <div class="toolbar"><input id="question-search" type="search" placeholder="搜尋題目名稱或分類…"><select id="difficulty-filter"><option value="">所有難度</option><option>入門</option><option>簡單</option><option>中等</option><option>困難</option></select></div>
-          <div id="question-list" class="question-grid"></div>
-        </section>
-
-        <section id="page-competitions" class="page-view hidden">
-          <div class="contest-hero"><div><p class="eyebrow">MINIJUDGE · CONTEST ARENA</p><h1>競賽中心</h1><p>獨立命題、限時挑戰，打造自己的程式競賽。</p></div><div class="contest-hero-mark">⌁<span>CODE<br>CHALLENGE</span></div></div>
-          <section id="competition-admin-panel" class="competition-panel hidden">
-            <div class="contest-panel-heading"><div><p class="eyebrow">ADMIN CONTROL</p><h2>建立新競賽</h2><p class="muted">建立後可先存草稿，再新增本場題目；準備完成才發布給學生。</p></div><span class="contest-admin-pill">管理員控制台</span></div>
-            <form id="competition-form" class="competition-form contest-builder">
-              <input id="competition-edit-id" type="hidden">
-              <div class="contest-builder-grid">
-                <label class="contest-field-wide">競賽名稱<input id="competition-title" required maxlength="100" placeholder="例如：2026 Python 程式挑戰賽"></label>
-                <label>計時方式<select id="competition-mode"><option value="individual">個人倒數（學生自行開始）</option><option value="unified">統一開賽（指定時間開始）</option></select></label>
-                <label>作答時限（小時）<input id="competition-duration" type="number" min="1" max="24" value="2" required></label>
-                <label id="competition-start-wrap" class="hidden contest-field-wide">統一開賽時間<input id="competition-start" type="datetime-local"></label>
-              </div>
-              <div class="contest-builder-footer">
-                <div><strong id="competition-form-mode">建立競賽</strong><small>先存草稿，新增題目並確認內容後再發布。</small></div>
-                <div class="contest-builder-actions"><button id="competition-save-draft" class="secondary-button" type="button">儲存草稿</button><button id="competition-publish" class="primary-button" type="button">建立並發布</button></div>
-              </div>
-              <p id="competition-error" class="status-message"></p>
-            </form>
-          </section>
-          <div class="contest-section-heading"><div><p class="eyebrow">ALL EVENTS</p><h2>賽事列表</h2></div><span class="contest-section-note">個人計時 · 統一開賽</span></div>
-          <div id="competition-list" class="competition-list"><div class="empty-state">正在載入競賽…</div></div>
-        </section>
-        <section id="page-submissions" class="page-view hidden">
-          <div class="page-heading"><div><p class="eyebrow">MY SUBMISSIONS</p><h1>作答紀錄</h1><p class="muted">查看你過去的 Python 練習提交結果。</p></div></div>
-          <div id="submission-list" class="submission-list"><div class="empty-state">尚無作答紀錄。</div></div>
-        </section>
-
-        <section id="page-manage" class="page-view hidden">
-          <div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>題目管理</h1><p class="muted">建立、編輯及管理平台題目。</p></div><div class="admin-heading-actions"><button id="import-starter-questions" class="secondary-button" type="button">匯入 20 題練習題</button><button id="new-question-button" class="primary-button" type="button">＋ 新增題目</button></div></div>
-          <div class="admin-summary"><span>題目總數</span><strong id="admin-question-count">0</strong><span class="muted">包含草稿與已發布題目</span></div>
-          <div id="admin-question-list" class="admin-list"></div>
-        </section>
-
-        <section id="page-detail" class="page-view hidden">
-          <button id="back-to-questions" class="back-button" type="button">← 返回題庫</button>
-          <article id="question-detail" class="detail-card"></article>
-        </section>
-      </div>
-    </section>
-  </main>
-
-  <dialog id="question-dialog" class="question-dialog">
-    <form id="question-form" method="dialog">
-      <div class="dialog-heading"><div><p class="eyebrow">QUESTION EDITOR</p><h2 id="dialog-title">新增題目</h2></div><button id="close-dialog" class="icon-button" type="button" aria-label="關閉">×</button></div>
-      <input id="edit-question-id" type="hidden">
-      <label>題目名稱<input id="field-title" required maxlength="120" placeholder="例如：兩數相加"></label>
-      <div class="form-row"><label>難度<select id="field-difficulty"><option>入門</option><option>簡單</option><option>中等</option><option>困難</option></select></label><label>分類<input id="field-category" maxlength="40" placeholder="例如：基礎輸入輸出"></label></div>
-      <label>標籤（以逗號分隔）<input id="field-tags" placeholder="入門, 數學, 迴圈"></label>
-      <label>題目敘述<textarea id="field-description" rows="6" required placeholder="請輸入題目內容…"></textarea></label>
-      <div class="form-row"><label>範例輸入<textarea id="field-sample-input" rows="3" placeholder="範例輸入"></textarea></label><label>範例輸出<textarea id="field-sample-output" rows="3" placeholder="範例輸出"></textarea></label></div>
-      <label class="publish-check"><input id="field-published" type="checkbox"> 儲存後立即發布（學生可見）</label>
-      <p id="form-error" class="status-message"></p>
-      <div class="dialog-actions"><button id="cancel-dialog" class="secondary-button" type="button">取消</button><button id="save-question" class="primary-button" type="submit">儲存題目</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="contest-question-dialog" class="question-dialog contest-question-dialog">
-    <form id="contest-question-form" method="dialog">
-      <div class="dialog-heading"><div><p class="eyebrow">CONTEST PROBLEM</p><h2>新增本場專屬題目</h2></div><button class="icon-button" type="button" onclick="document.getElementById('contest-question-dialog').close()">×</button></div>
-      <input id="contest-question-competition-id" type="hidden">
-      <label>題目名稱<input id="contest-question-title" required maxlength="120" placeholder="例如：競賽限定：迷宮逃脫"></label>
-      <div class="form-row"><label>難度<select id="contest-question-difficulty"><option>入門</option><option>簡單</option><option>中等</option><option>困難</option></select></label><label>配分<input id="contest-question-points" type="number" min="1" max="1000" value="100"></label></div>
-      <label>題目敘述<textarea id="contest-question-description" rows="6" required placeholder="輸入本場競賽題目敘述"></textarea></label>
-      <div class="form-row"><label>範例輸入<textarea id="contest-question-input" rows="3"></textarea></label><label>範例輸出<textarea id="contest-question-output" rows="3"></textarea></label></div>
-      <p id="contest-question-error" class="status-message"></p>
-      <div class="dialog-actions"><button class="secondary-button" type="button" onclick="document.getElementById('contest-question-dialog').close()">取消</button><button class="primary-button" type="submit">新增題目</button></div>
-    </form>
-  </dialog>
-  <dialog id="tests-dialog" class="question-dialog">
-    <form id="test-form" method="dialog">
-      <div class="dialog-heading"><div><p class="eyebrow">TEST CASE MANAGER</p><h2 id="tests-dialog-title">測資管理</h2></div><button id="close-tests-dialog" class="icon-button" type="button" aria-label="關閉">×</button></div>
-      <input id="test-question-id" type="hidden"><input id="edit-test-id" type="hidden">
-      <label>測資名稱<input id="test-label" required maxlength="80" placeholder="例如：基本測試 1"></label>
-      <label>輸入資料<textarea id="test-input" rows="4" placeholder="程式的標準輸入"></textarea></label>
-      <label>預期輸出<textarea id="test-output" rows="4" required placeholder="正確程式應輸出的內容"></textarea></label>
-      <div class="form-row"><label>配分<input id="test-points" type="number" min="0" max="100" value="10" required></label><label class="publish-check"><input id="test-hidden" type="checkbox" checked> 隱藏測資</label></div>
-      <p id="test-form-error" class="status-message"></p>
-      <div class="dialog-actions"><button id="cancel-test" class="secondary-button" type="button">取消</button><button id="save-test" class="primary-button" type="submit">儲存測資</button></div>
-    </form>
-    <div id="private-test-list" class="private-test-list"></div>
-  </dialog>
-
-  <footer class="footer"><span>© 2026 MiniJudge-Lab</span><span>Built for learning and practice</span></footer>
-  <script type="module" src="./app.js"></script>
-</body>
-</html>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台北捷運極致擬真模擬器 — Phase 5a</title><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
+<body><canvas id="c"></canvas>
+<button id="helpbtn" class="p" tabindex="-1">操作說明 ?</button>
+<button id="ttbtn" class="p" tabindex="-1">時刻表</button>
+<div id="tt" class="p hide"></div>
+<div id="help" class="p hide">
+ <div class="hs common"><b>通用</b><br>C 切換視角　H 顯示/隱藏介面　F 全螢幕<br>Esc 回到選單　/ 開關本說明<br>點擊畫面鎖定滑鼠（Esc 解除）<br>左側「設定」：自動駕駛、倍速、速度上限、跳站</div>
+ <div class="hs driver"><b>駕駛員</b><br>W/S（↑↓）牽引・煞車　或點左側控制器<br>空白鍵／X 緊急煞車　E 開關車門　R 自動駕駛<br>駕駛室：點擊後移動滑鼠環顧</div>
+ <div class="hs passenger"><b>乘客</b><br>WASD 走動　Shift 跑步　滑鼠轉向（先點擊畫面）<br>走到開啟的月台門＋車門前即可上車</div>
+ <div class="hs spectator"><b>自由視角／旁觀者</b><br>WASD 移動　空白鍵上升　Shift 下降　Z 加速<br>滾輪前進　↑↓ 控制列車　X 緊急煞車</div>
+</div>
+<div id="menu"><div class="box"><h1>台北捷運極致擬真模擬器</h1><div class="sub">淡水信義線</div>
+ <div class="row"><b>遊玩身分</b>
+  <label><input type="radio" name="mode" value="driver" checked><span>駕駛員<small>親手駕駛列車（可切換自動駕駛）</small></span></label>
+  <label><input type="radio" name="mode" value="passenger"><span>乘客<small>在月台走動、候車、上下車、搭乘</small></span></label>
+  <label><input type="radio" name="mode" value="spectator"><span>旁觀者<small>自由飛行，觀看全線列車營運</small></span></label></div>
+ <div class="row two"><label>起始站 <select id="m_st"></select></label><label>班次 <select id="m_svc"><option value="full">全線（淡水–R01）</option><option value="short">區間車（北投–大安）</option></select></label>
+ <label>方向 <select id="m_dir"><option value="1">往 象山／R01 →</option><option value="-1">← 往 淡水</option></select></label></div>
+ <button id="m_go">開始</button><p class="hint">Esc：回到此選單　｜　乘客／旁觀者：點擊畫面鎖定滑鼠後直接移動滑鼠轉向</p></div></div>
+<div id="hud">
+ <div class="p left"><div>視角 <b id="cam"></b></div><div>路線 <b>淡水信義線 R28→R01（示意線形）</b></div><div>班次 <b id="svc"></b></div></div>
+ <div class="p mid"><div id="kmh">0</div><div class="u">km/h　限速 <span id="lim">80</span></div><div id="notch">N 惰行</div><div id="warn"></div><div id="msg"></div></div>
+ <div class="p right"><div>全力煞車停車距離 <b id="stop">0 m</b></div><div>剩餘軌道 <b id="rem"></b></div><div>坡度 <b id="grade"></b></div><hr><div>下一站 <b id="nx"></b></div><div>距停車點 <b id="dst"></b></div><div>預計到站 <b id="eta"></b></div><div>車門 <b id="door"></b></div></div>
+ <div id="set" class="p"><div class="t">設定</div>
+  <label class="drv"><input type="checkbox" id="auto"> 自動駕駛 (R)</label>
+  <label>模擬倍速 <select id="ts"><option>1</option><option>2</option><option>5</option><option>10</option><option>20</option><option>50</option></select> ×</label>
+  <label class="drv">速度上限 <input type="range" id="spd" min="20" max="160" step="5" value="80"> <span id="spdv">80</span> km/h</label>
+  <label>跳至 <select id="jump"></select></label>
+  <label>方向 <select id="dir"><option value="1">往 象山/R01 →</option><option value="-1">← 往 淡水</option></select> <button id="go">前往</button></label></div>
+ <div id="vc" class="p"></div>
+ 
+</div>
+<script type="module" src="src/main.js"></script></body></html>
