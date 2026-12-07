@@ -6,9 +6,9 @@ export const PK_START=PL/2+10,PK_BLEND=130,PK_STOP=PK_START+PK_BLEND+TRAIN_LEN+1
 export const PK_X=4;                                               // 有折返線的區段：兩側正線外擴到 ±4 m，中央折返軌與正線間距 4 m（不再擠在一起）
 // 折返點：[車站序號, 折返線所在方向, 折返軌橫向位置 px, 車廠股道數]：淡水（轉折軌）、北投（車廠，位於右側 -26 m、另有 3 條股道）、大安（袋狀軌）、R01
 // 折返點 [車站序號, 到站方向, 折返軌橫向位置 px, 車廠股道數, 出廠軌道 lane, 型式]：淡水＝站前橫渡線（xover，列車在月台換端後經橫渡線轉到另一軌）、北投機廠＝復興崗北側的地面車廠（3 條股道，區間車從這裡折返後走 2號軌進月台2）、大安／R01＝尾軌（袋狀軌，模擬）
-export const SITE_DEFS=[[0,-1,0,0,undefined,'xover'],[5,-1,-30,3,2],[23,1],[27,1]],SITE_DEFS_B=[];   // 支線為單線，兩端直接換端折返   // B：新北投支線兩端折返
+export const SITE_DEFS=[[0,-1,0,0,undefined,'xover'],[5,-1,-30,3,2],[23,1],[27,1,0,0,undefined,'xover']],SITE_DEFS_B=[];   // 淡水、R01：站前橫渡線；大安：尾軌（袋狀軌）；北投機廠：復興崗北側   // 支線為單線，兩端直接換端折返   // B：新北投支線兩端折返
 const sm=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
-export const sitesFor=(centers,defs=SITE_DEFS)=>defs.map(([idx,dir,px=0,yard=0,outLane,type])=>({idx,dir,c:centers[idx],px,yard,outLane,type}));
+export const sitesFor=(centers,defs=SITE_DEFS)=>defs.map(([idx,dir,px=0,yard=0,outLane,type])=>({idx,dir,c:centers[idx],px,yard,outLane,type,sd:-dir}));   // sd：橫渡線在月台的哪一側（-到站方向）
 // 車門開哪一側（+1 左、-1 右，相對列車行進方向）：島式=左；側式=右；北投 [月台3, 月台1, 月台2]；單線支線依方向
 export const sideFor=(layout,lane,dir)=>layout==='island'?1:layout==='beitou'?[-1,1,1][lane]:layout==='single'?(dir>0?-1:1):layout==='singleisland'?(dir>0?1:-1):-1;
 export function gateZ(){const z=[];for(let k=0;k<N_CARS;k++){const zc=HALF-(k*(CAR_L+GAP)+CAR_L/2);for(const d of DOORS)z.push(zc+d);}return z.sort((a,b)=>a-b);}
@@ -24,6 +24,10 @@ export function laneX(lane,s,stn,sites=[]){let w=BASE_X;
 export function connX(lane,s,site,stn,sites=[]){const e=(s-site.c)*site.dir,k=sm((e-PK_START)/PK_BLEND);return laneX(lane,s,stn,sites)*(1-k)+(site.px||0)*k;}
 export const XO_LEN=120;   // 淡水站前橫渡線長度（月台端外 10 m 起）
 export const BT_N=400,BT_S=390,BT_H=120;   // 北投南北兩處交叉換邊的中心（距站中心）與半長
+export const FLY_H=7.5,FLY_L=280;   // 北投前後兩處左右換邊為「立體交叉」：南行軌在交叉處抬高 7.5 m 跨過北行軌（縱坡最大約 4%）
+export function laneY(lane,s,stn){if(lane===1)return 0;let y=0;for(const st of stn)if(st.layout==='beitou')for(const cc of[st.c-BT_N,st.c+BT_S]){const d=Math.abs(s-cc);if(d<FLY_L)y=Math.max(y,FLY_H*(1-sm(d/FLY_L)));}return y;}
+export const xoZone=k=>{const lo=k.sd>0?k.c+PL/2+10:k.c-PL/2-10-XO_LEN;return {lo,hi:lo+XO_LEN};};
+export function xoverX(k,from,s,laneFn){const e=k.sd*(s-k.c)-(PL/2+10),t=sm(e/XO_LEN);return laneFn(from,s)+(laneFn(1-from,s)-laneFn(from,s))*t;}
 export function crossZones(stn){const z=[];for(const st of stn)if(st.layout==='beitou')for(const cc of[st.c-BT_N,st.c+BT_S])z.push({lo:cc-BT_H,hi:cc+BT_H,cross:true});return z;}
 // 單線支線：北投月台4 為單線側式（軌位 0）；新北投為島式 2 股道（lane0 供營運、lane1 備用），僅在月台附近外擴
 export function laneXSingle(lane,s,stn){for(const st of stn)if(st.layout==='singleisland'){const d=Math.abs(s-st.c);if(d<PL/2+120){const f=1-sm((d-PL/2)/120);return (lane===0?-1:1)*ISLAND_X*f;}}return 0;}

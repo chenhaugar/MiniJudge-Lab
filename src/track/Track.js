@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {ROUTE,START_HEADING} from '../metro-data.js';
 import {buildRoute} from './routeBuilder.js';
-import {laneX,laneXSingle,connX,limitFor,sitesFor,SITE_DEFS,PL,PK_START,PK_BLEND,PK_STOP,XO_LEN} from './layout.js';
+import {laneX,laneXSingle,laneY,connX,limitFor,sitesFor,SITE_DEFS,PL,PK_START,PK_BLEND,PK_STOP,XO_LEN,FLY_L,BT_N,BT_S,xoZone,xoverX} from './layout.js';
 const UP=new THREE.Vector3(0,1,0),_T=new THREE.Vector3(),_X=new THREE.Vector3();
 export const GROUND_Y=-8;
 const sm=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
@@ -24,12 +24,12 @@ export class Track{
     return best;}
   laneX(lane,s){return this.single?laneXSingle(lane,s,this.stn):laneX(lane,s,this.stn,this.sites);}
   limitAt(s,dir=1){return limitFor(s,dir,this.centers);}
-  pose(s,lane,out,x){this.pos(s,out);this.tan(s,_T);_X.crossVectors(UP,_T).normalize();return out.addScaledVector(_X,x??this.laneX(lane,s));}
+  pose(s,lane,out,x,y){this.pos(s,out);this.tan(s,_T);_X.crossVectors(UP,_T).normalize();out.y+=y??(this.single?0:laneY(lane,s,this.stn));return out.addScaledVector(_X,x??this.laneX(lane,s));}
   halfAt(s){let h=7.2;for(const st of this.stn)if(st.ug){const d=Math.abs(s-st.c);h=Math.max(h,7.2+4.8*(1-sm((d-PL/2-25)/40)));}return h;}   // 隧道半寬 7.2 m（列車最外側軌位 ±4 m + 車寬 1.6 m 仍有餘裕，不再撞牆）   // 隧道半寬：站區加寬到 11 m
   _sweep(step,ox,oy,w,h,mat,s0=0,s1=this.length){ // 沿曲線掃出矩形斷面；ox 可為 s 的函數
-    const fx=typeof ox==='function'?ox:()=>ox,n=Math.max(2,Math.ceil((s1-s0)/step)+1),P=new THREE.Vector3(),T=new THREE.Vector3(),X=new THREE.Vector3(),C=[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]],rings=[];
+    const fx=typeof ox==='function'?ox:()=>ox,fy=typeof oy==='function'?oy:()=>oy,n=Math.max(2,Math.ceil((s1-s0)/step)+1),P=new THREE.Vector3(),T=new THREE.Vector3(),X=new THREE.Vector3(),C=[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]],rings=[];
     for(let i=0;i<n;i++){const s=Math.min(s0+i*step,s1);this.pos(s,P);this.tan(s,T);X.crossVectors(UP,T).normalize();const o=fx(s);
-      rings.push(C.map(([cx,cy])=>[P.x+X.x*(o+cx),P.y+oy+cy,P.z+X.z*(o+cx)]));}
+      rings.push(C.map(([cx,cy])=>[P.x+X.x*(o+cx),P.y+fy(s)+cy,P.z+X.z*(o+cx)]));}
     const v=[],ix=[];
     for(let i=0;i<n-1;i++)for(let f=0;f<4;f++){const b=v.length/3;v.push(...rings[i][f],...rings[i][(f+1)%4],...rings[i+1][f],...rings[i+1][(f+1)%4]);ix.push(b,b+1,b+2,b+1,b+3,b+2);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();
@@ -46,23 +46,29 @@ export class Track{
   _build(){
     const G=new THREE.Group(),L=this.length,M=(c,r,m)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,side:THREE.DoubleSide});
     const bal=M(0x6b6762,.95,0),rail=M(0x9aa1a8,.35,.9),ties=[],yardPiers=[];
-    const track=(xf,s0,s1)=>{G.add(this._sweep(4,xf,-.7,4.2,.5,bal,s0,s1));for(const d of[-.7175,.7175])G.add(this._sweep(3,s=>xf(s)+d,-.17,.07,.17,rail,s0,s1));
-      for(let s=s0+.3;s<s1;s+=1.2)ties.push([s,xf(s)]);};
+    const track=(xf,s0,s1,yf=()=>0)=>{G.add(this._sweep(4,xf,s=>yf(s)-.7,4.2,.5,bal,s0,s1));for(const d of[-.7175,.7175])G.add(this._sweep(3,s=>xf(s)+d,s=>yf(s)-.17,.07,.17,rail,s0,s1));
+      for(let s=s0+.3;s<s1;s+=1.2)ties.push([s,xf(s),yf(s)]);};
     G.add(this._sweep(6,0,-1.7,12,1,M(0x9a9da0,.8,0)));                       // 橋面／隧道底板（12 m）
-    track(s=>this.laneX(0,s),0,L);if(!this.single)track(s=>this.laneX(1,s),0,L);
+    track(s=>this.laneX(0,s),0,L,s=>this.single?0:laneY(0,s,this.stn));if(!this.single)track(s=>this.laneX(1,s),0,L);
     if(this.single)for(const st of this.stn)if(st.layout==='singleisland')track(s=>this.laneX(1,s),st.c-PL/2-120,L);   // 新北投：第 2 股道（備用）               // A 線(往象山)、B 線(往淡水)
     for(const k of this.sites){
-      if(k.type==='xover'){const lo=k.c+PL/2+10;for(const [u,v] of[[1,0],[0,1]])track(s=>{const t=Math.min(1,Math.max(0,(s-lo)/XO_LEN)),w=t*t*(3-2*t);return this.laneX(u,s)+(this.laneX(v,s)-this.laneX(u,s))*w;},lo,lo+XO_LEN);continue;}   // 淡水站前橫渡線（雙向交叉渡線）                                                // 折返線：兩條渡線 + 中央折返軌（袋狀軌／折返器）
+      if(k.type==='xover'){const z=xoZone(k);for(const u of[0,1])track(s=>xoverX(k,u,Math.min(z.hi,Math.max(z.lo,s)),(l,q)=>this.laneX(l,q)),z.lo,z.hi);continue;}   // 站前橫渡線（雙向交叉渡線，淡水／R01）                                                // 折返線：兩條渡線 + 中央折返軌（袋狀軌／折返器）
       const [a,b]=k.dir>0?[k.c+PK_START,k.c+PK_START+PK_BLEND]:[k.c-PK_START-PK_BLEND,k.c-PK_START];
       for(const lane of[0,1,...(k.outLane!==undefined?[k.outLane]:[])])track(s=>connX(lane,s,k,this.stn,this.sites),a,b);
       const sg=Math.sign(k.px)||1;
       const ext=k.yard?130:20,[p,q]=k.dir>0?[b,k.c+PK_STOP+ext]:[k.c-PK_STOP-ext,a];track(()=>k.px,p,q);   // 折返軌（淡水轉折軌／大安袋狀軌；北投為車廠，位於右側）
       for(let j=1;j<=k.yard;j++)track(s=>{const e=(s-k.c)*k.dir,t=Math.min(1,Math.max(0,(e-(PK_START+PK_BLEND))/60));return k.px+sg*4*j*t*t*(3-2*t);},p,q);   // 車廠股道（間距 4 m）
       if(k.yard){G.add(this._sweep(6,k.px+sg*6,-1.7,24,1,M(0x9a9da0,.8,0),p,q));for(let s=p+15;s<q;s+=30)yardPiers.push([s,k.px+sg*6]);}}
-    for(const st of this.stn)if(st.layout==='beitou')track(s=>laneX(2,s,this.stn,this.sites),st.c-PL/2-10,st.c+PL/2+120);   // 北投 2號軌（月台2）
+    for(const st of this.stn)if(st.layout==='beitou')track(s=>laneX(2,s,this.stn,this.sites),st.c-PL/2-10,st.c+PL/2+120,s=>laneY(2,s,this.stn));   // 北投 2號軌（月台2）
     const tieM=new THREE.InstancedMesh(new THREE.BoxGeometry(2.4,.14,.26),M(0x4a4a4c,.8,0),ties.length),p=new THREE.Vector3(),T=new THREE.Vector3(),X=new THREE.Vector3(),Mx=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3();
     const basis=s=>{this.pos(s,p);this.tan(s,T);X.crossVectors(UP,T).normalize();Mx.makeBasis(X,UP,T);};
-    ties.forEach(([s,x],i)=>{basis(s);Mx.setPosition(p.x+X.x*x,p.y-.17,p.z+X.z*x);tieM.setMatrixAt(i,Mx);});G.add(tieM);
+    ties.forEach(([s,x,ty],i)=>{basis(s);Mx.setPosition(p.x+X.x*x,p.y-.17+ty,p.z+X.z*x);tieM.setMatrixAt(i,Mx);});G.add(tieM);
+    // 北投前後兩處立體交叉：南行軌抬高的橋面與橋墩
+    const bp=[];for(const st of this.stn)if(st.layout==='beitou')for(const cc of[st.c-BT_N,st.c+BT_S]){
+      G.add(this._sweep(6,s=>this.laneX(0,s),s=>laneY(0,s,this.stn)-1.7,5,1,M(0x9a9da0,.8,0),cc-FLY_L,cc+FLY_L));
+      for(let s=cc-FLY_L+20;s<cc+FLY_L;s+=40){const y=laneY(0,s,this.stn);if(y>2.5)bp.push([s,this.laneX(0,s),y]);}}
+    if(bp.length){const bm=new THREE.InstancedMesh(new THREE.BoxGeometry(4,1,1.8),M(0xb4b2ac,.9,0),bp.length);
+      bp.forEach(([s,x,y],i)=>{basis(s);const h=p.y+y-1.7-GROUND_Y;q.setFromRotationMatrix(Mx);Mx.compose(new THREE.Vector3(p.x+X.x*x,GROUND_Y+h/2,p.z+X.z*x),q,sc.set(1,h,1));bm.setMatrixAt(i,Mx);});G.add(bm);}
     const np=Math.floor(L/30),piers=new THREE.InstancedMesh(new THREE.BoxGeometry(10,1,1.8),M(0xb4b2ac,.9,0),np);   // 橋墩：只在高架段（離地 > 1.5 m）
     for(let i=0;i<np;i++){basis(i*30+15);const h=p.y-1.7-GROUND_Y;q.setFromRotationMatrix(Mx);
       Mx.compose(new THREE.Vector3(p.x,GROUND_Y+Math.max(h,0)/2,p.z),q,h<1.5?sc.set(1e-4,1e-4,1e-4):sc.set(1,h,1));piers.setMatrixAt(i,Mx);}

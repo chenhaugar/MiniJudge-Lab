@@ -130,11 +130,11 @@ function frame(){
   for(const m of[sm,smB])for(const it of m.items)for(let l=0;l<3;l++)it.o[l]=it.pOpen[l];
   const near=[];
   for(const [o,t,m] of[[ops,track,sm],[opsB,trackB,smB]])for(const a of o.agents){
-    if(a.door>0){const it=m.items[a.tgt];it.o[a.lane]=Math.max(it.o[a.lane],a.door);}
+    if(a.door>0){const it=m.items[a.tgt],ln=(a.lane===2&&it.layout!=='beitou')?0:a.lane;it.o[ln]=Math.max(it.o[ln],a.door);}   // 2號軌只在北投有獨立月台
     t.pos(a.s,tmp);const d=tmp.distanceTo(cp);if(d<2200)near.push([d,a,o,t,m]);}
   near.sort((x,y)=>x[0]-y[0]);pool.forEach(t=>t.group.visible=false);
   near.slice(0,8).forEach(([,a,o,t,m],k)=>{const tr=aiTrain(k);tr.group.visible=true;tr.setDestination(o.dest(a),`${o.dest(a)}　下一站 ${o.names[a.tgt]}　請勿倚靠車門`);
-    tr.setDoors(sideFor(m.items[a.tgt].layout,a.lane,a.dir),a.door);tr.update(a.s,a.dir,(s,out)=>t.pose(s,a.lane,out,o.latX(a,s)));});
+    tr.setDoors(sideFor(m.items[a.tgt].layout,a.lane,a.dir),a.door);tr.update(a.s,a.dir,(s,out)=>t.pose(s,a.lane,out,o.latX(a,s),o.latY(a,s)));});
   sm.apply();smB.apply();
   acc+=dt;if(acc>1/12){acc=0;train.tick(1/12);pool.forEach(t=>t.group.visible&&t.tick(1/12));sm.tick(1/12);smB.tick(1/12);}
   acc1+=dt;if(acc1>1){acc1=0;sm.updateBoards(ops);smB.updateBoards(opsB);timetable();}   // 月台看板／時刻表：每秒更新「幾分鐘後進站」

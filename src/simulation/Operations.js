@@ -1,6 +1,6 @@
 // 營運層（不依賴 Three.js）：列車依班表連續營運——進站、乘客下車／上車、換端折返（站前橫渡線／尾軌／機廠）、再發車；同一列車全程不消失、不重生。
 // 並推算各站「幾分鐘後進站」。折返設施的實際位置多數無可靠資料，皆為模擬配置（見 metro-data.js 的 unverifiedData）。
-import {HALF,TRAIN_LEN,PL,PK_START,PK_BLEND,PK_STOP,XO_LEN,laneX,connX,limitFor,crossZones} from '../track/layout.js';
+import {HALF,TRAIN_LEN,PL,PK_START,PK_BLEND,PK_STOP,XO_LEN,laneX,laneY,connX,limitFor,xoZone,xoverX} from '../track/layout.js';
 const AB=.8,AA=.9,LBL={short:'區間車 ',shuttle:'新北投支線 '};
 const sm=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 export class Operations{
@@ -9,8 +9,8 @@ export class Operations{
     this.services=services||{full:[0,centers.length-1],short:[6,23]};this.turnVia=turnVia||(services?{}:{short:{6:5}});
     this.stn=centers.map((c,i)=>({c,layout:layouts[i]}));this.laneFn=laneFn||((l,s)=>laneX(l,s,this.stn,this.sites));
     // 互斥區：① 尾軌／車廠岔口（折返列車 vs 正線通過列車）② 淡水站前橫渡線 ③ 北投兩處交叉換邊（南行 vs 北行）
-    this.zones=[...sites.map(k=>{if(k.type==='xover'){const lo=k.c+PL/2+10;return {lo,hi:lo+XO_LEN,xo:k};}
-      const a=k.c+k.dir*PK_START,b=k.c+k.dir*(PK_START+PK_BLEND+TRAIN_LEN);return {lo:Math.min(a,b),hi:Math.max(a,b),site:k};}),...crossZones(this.stn)];}
+    this.zones=sites.map(k=>{if(k.type==='xover')return {...xoZone(k),xo:k};
+      const a=k.c+k.dir*PK_START,b=k.c+k.dir*(PK_START+PK_BLEND+TRAIN_LEN);return {lo:Math.min(a,b),hi:Math.max(a,b),site:k};});}   // 北投左右換邊為立體交叉（跨線橋），不需互斥
   range(svc){return this.services[svc];}
   siteOf(i,d){return this.sites.find(k=>k.idx===i&&k.dir===d);}
   busy(site){return this.agents.some(a=>a.site===site);}
@@ -23,12 +23,12 @@ export class Operations{
   spawn(svc){const [i0]=this.range(svc);
     if(this.single){if(this.agents.length)return false;this.agents.push(this.mk(svc,{dir:1,lane:0,s:this.c[i0]+HALF,phase:'dwell',tgt:i0,turnTgt:i0}));return true;}   // 單線支線：由起點月台直接發車
     const via=this.turnVia[svc]?.[i0]??i0,site=this.siteOf(via,-1);
-    if(site.type==='xover'){if(!this.platformFree(i0,1)||!this.zoneClear(site,null))return false;   // 站前橫渡線端：在月台換端後出發
-      this.agents.push(this.mk(svc,{dir:-1,lane:1,s:site.c-HALF,phase:'reverse',tgt:i0,turnTgt:i0,xsite:site}));return true;}
+    if(site.type==='xover'){const ln=site.dir<0?1:0;if(!this.platformFree(i0,ln)||!this.zoneClear(site,null))return false;   // 站前橫渡線端：在月台換端後出發
+      this.agents.push(this.mk(svc,{dir:site.dir,lane:ln,s:site.c+site.dir*HALF,phase:'reverse',tgt:i0,turnTgt:i0,xsite:site}));return true;}
     if(this.busy(site))return false;                                                                  // 由車廠出車
     this.agents.push(this.mk(svc,{dir:-1,lane:1,s:site.c+site.dir*PK_STOP,phase:'pocket',wait:30,tgt:i0,turnTgt:i0,site}));return true;}
-  xoX(k,s){return this.laneFn(1,s)+(this.laneFn(0,s)-this.laneFn(1,s))*sm((s-(k.c+PL/2+10))/XO_LEN);}
-  latX(a,s=a.s){return a.xover?this.xoX(a.xover,s):a.site?connX(a.lane,s,a.site,this.stn,this.sites):this.laneFn(a.lane,s);}
+  latY(a,s=a.s){return a.xover||a.site||this.single?0:laneY(a.lane,s,this.stn);}   // 立體交叉的高程
+  latX(a,s=a.s){return a.xover?xoverX(a.xover,a.xfrom,s,this.laneFn):a.site?connX(a.lane,s,a.site,this.stn,this.sites):this.laneFn(a.lane,s);}
   dest(a){const [i0,i1]=this.range(a.svc);return (LBL[a.svc]||'')+'往 '+(this.names[a.dir>0?i1:i0]||'');}
   // 列車狀態（對應規格的 IN_SERVICE…PARKED_IN_DEPOT）
   status(a){const [i0,i1]=this.range(a.svc),term=(a.dir>0&&a.tgt===i1)||(a.dir<0&&a.tgt===i0);
@@ -77,7 +77,7 @@ export class Operations{
       let lim=limitFor(a.s,a.dir,this.c);if(a.site)lim=Math.min(lim,run?9:7);
       if(this.move(a,tgt,dt,lim,this.leader(a,run?undefined:tgt))){a.phase=run?'dwell':'pocket';a.wait=0;a.dwellT=(a.tgt===i0||a.tgt===i1)?25:20;if(run&&a.turned&&a.tgt===a.turnTgt)a.turned=true;}
       if(a.site&&a.phase==='run'&&(a.s-a.site.c)*a.site.dir+TRAIN_LEN<PK_START)a.site=null;        // 車尾也離開岔口，才釋放折返線
-      if(a.xover&&a.s-TRAIN_LEN>a.xover.c+PL/2+10+XO_LEN){a.xover=null;a.lane=0;}   // 橫渡線走完（車尾也通過）→ 併入 A 線
+      if(a.xover){const z=xoZone(a.xover);if(a.xover.sd>0?a.s-TRAIN_LEN>z.hi:a.s+TRAIN_LEN<z.lo){a.lane=1-a.xfrom;a.xover=null;}}   // 橫渡線走完（車尾也通過）→ 併入另一軌
       if(a.phase!=='dwell')a.door=0;
     }else if(a.phase==='dwell'){
       a.wait+=dt;a.v=0;a.door=Math.max(0,Math.min(1,a.wait/3,(a.dwellT-a.wait)/3));
@@ -88,10 +88,10 @@ export class Operations{
         else if(!a.xover||this.zoneClear(a.xover,a)){a.tgt+=a.dir;a.phase='run';a.door=0;}}
     }else if(a.phase==='reverse'){
       a.wait+=dt;a.v=0;a.door=0;
-      if(a.wait>=40){this.turns[a.tgt]=(this.turns[a.tgt]||0)+1;a.dir=-a.dir;a.s=this.c[a.tgt]+a.dir*HALF;a.phase='dwell';a.wait=0;a.dwellT=20;a.turned=true;a.xover=a.xsite||null;}   // 換端：車身不動，行車方向反轉
+      if(a.wait>=40){this.turns[a.tgt]=(this.turns[a.tgt]||0)+1;a.dir=-a.dir;a.s=this.c[a.tgt]+a.dir*HALF;a.phase='dwell';a.wait=0;a.dwellT=20;a.turned=true;a.xover=a.xsite||null;a.xfrom=a.lane;}   // 換端：車身不動，行車方向反轉
     }else{                                                                  // pocket：尾軌／車廠內換向
       a.wait+=dt;a.v=0;a.door=0;
-      if(a.wait>=30){this.turns[a.site.idx]=(this.turns[a.site.idx]||0)+1;a.dir=-a.dir;a.lane=a.site.outLane??(1-(a.lane===2?0:a.lane));a.tgt=a.turnTgt??a.site.idx;a.phase='run';a.turned=true;}}   // 修正：2號軌換向時視為 A 線(0)，避免變成 lane -1 與南行列車同軌對開
+      if(a.wait>=30&&this.zoneClear(a.site,a)){this.turns[a.site.idx]=(this.turns[a.site.idx]||0)+1;a.s-=a.dir*TRAIN_LEN;a.dir=-a.dir;a.lane=a.site.outLane??(1-(a.lane===2?0:a.lane));a.tgt=a.turnTgt??a.site.idx;a.phase='run';a.turned=true;}}   // 修正：2號軌換向時視為 A 線(0)，避免變成 lane -1 與南行列車同軌對開
     a.status=this.status(a);
   }
   step(dt){this.t+=dt;while(this.q.length&&this.q[0].t<=this.t){if(this.spawn(this.q[0].svc))this.q.shift();else break;}

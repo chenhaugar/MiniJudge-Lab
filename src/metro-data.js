@@ -47,7 +47,7 @@ const D=[
  {c:'R04',n:'信義安和',g:.99,gs:'wiki',type:'underground',l:'island',turn:.1,pt:'島式'},
  {c:'R03',n:'台北101/世貿',g:.99,gs:'wiki',type:'underground',l:'island',th:'highrise',turn:.05,pt:'島式'},
  {c:'R02',n:'象山',g:.74,gs:'wiki',type:'underground',l:'island',th:'mountain',pt:'島式'},
- {c:'R01',n:'廣慈／奉天宮',g:1.36,gs:'wiki',type:'underground',l:'island',post:480,pt:'島式',unv:['終點折返設施：尚未找到可靠資料，本模擬使用尾軌（模擬配置，非真實）','資料版本標示 2026-08-30 啟用，細節以官方為準']},
+ {c:'R01',n:'廣慈／奉天宮',g:1.36,gs:'wiki',type:'underground',l:'island',post:480,pt:'島式',feat:['終點站：站前橫渡線折返（使用者提供）'],unv:['橫渡線實際位置與長度（模擬配置，無可靠資料）','資料版本標示 2026-08-30 啟用，細節以官方為準']},
 ];
 export const STATIONS=Object.fromEntries(D.map(d=>{const ver=['站體型式（'+(d.type==='underground'?'地下':d.type==='ground'?'平面':'高架')+'）','月台型式（'+d.pt+'）'];
   if(d.g!=null)ver.push('與北側前一站距離 '+(d.realG??d.g)+' km（來源：'+d.gs+(d.gc==='low'?'，推估':'')+'）');

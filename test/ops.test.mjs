@@ -4,7 +4,7 @@ import {ROUTE} from '../src/metro-data.js';
 import {Operations} from '../src/simulation/Operations.js';
 import {platStep,carStep,canBoard,BOARD_V} from '../src/simulation/WalkRules.js';
 import {LEVEL} from '../src/track/layout.js';
-import {SITE_DEFS_B,sideFor,PK_X,PK_START,PK_BLEND,sitesFor,laneX,laneXSingle,connX,gateZ,TRAIN_LEN,HALF,PL,CAR_L,PK_STOP,ISLAND_X} from '../src/track/layout.js';
+import {FLY_H,laneY,SITE_DEFS_B,sideFor,PK_X,PK_START,PK_BLEND,sitesFor,laneX,laneXSingle,connX,gateZ,TRAIN_LEN,HALF,PL,CAR_L,PK_STOP,ISLAND_X} from '../src/track/layout.js';
 let n=0;const T=(name,f)=>{f();console.log('PASS',name);n++;};
 const B=buildRoute(ROUTE,.8),layouts=ROUTE.map(r=>r.layout||'side'),stn=B.centers.map((c,i)=>({c,layout:layouts[i]}));
 T('路線：折返站直線區夠長（淡水/北投前 420、大安/R01 後 420），站間連接段 ≥ 300 m',()=>{
@@ -94,11 +94,25 @@ T('不會相撞：2 小時全線班表中，任兩列車車身重疊(沿線)時�
     for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];
       const lo=Math.max(Math.min(a.s,a.s-a.dir*TRAIN_LEN),Math.min(b.s,b.s-b.dir*TRAIN_LEN)),hi=Math.min(Math.max(a.s,a.s-a.dir*TRAIN_LEN),Math.max(b.s,b.s-b.dir*TRAIN_LEN));
       if(hi-lo<=2)continue;                                  // 沿線未重疊
-      let m=1e9;for(let s=lo;s<=hi;s+=10)m=Math.min(m,Math.abs(ops.latX(a,s)-ops.latX(b,s)));   // 重疊範圍內的最小橫向間距
+      let m=1e9;for(let s=lo;s<=hi;s+=10){const dy=Math.abs(ops.latY(a,s)-ops.latY(b,s));m=Math.min(m,dy>=3?99:Math.abs(ops.latX(a,s)-ops.latX(b,s)));}   // 立體交叉：高差 ≥ 3 m 視為不衝突   // 重疊範圍內的最小橫向間距
       minLat=Math.min(minLat,m);if(m<3.3){bad++;if(!first)first={t,a:[a.svc,a.lane,a.phase,Math.round(a.s)],b:[b.svc,b.lane,b.phase,Math.round(b.s)],m};}}}
   console.log('   碰撞次數',bad,'最小橫向間距',minLat.toFixed(2),'m',first?JSON.stringify(first):'');assert.equal(bad,0);});
 T('新北投支線：北投月台4 單線往 R23 方向（北）出站、新北投為島式 2 股道（lane0 營運、lane1 備用）',()=>{
   const stB=[{c:560,layout:'single'},{c:1760,layout:'singleisland'}];
   assert.equal(laneXSingle(0,560,stB),0);assert.equal(laneXSingle(0,1760,stB),-6.25);assert.equal(laneXSingle(1,1760,stB),6.25);assert.equal(laneXSingle(0,1000,stB),0);
   let p=0;for(let s=1300;s<=1800;s++){const v=laneXSingle(0,s,stB);assert.ok(Math.abs(v-p)<.2);p=v;}});
+T('北投立體交叉：南行軌抬高 7.5 m 跨過北行軌，縱坡 ≤ 4.5%，站內月台區為 0',()=>{
+  const c=B.centers[6];let mx=0,prev=laneY(0,c-700,stn);for(let s=c-700;s<=c+800;s++){const y=laneY(0,s,stn);mx=Math.max(mx,Math.abs(y-prev));prev=y;}
+  console.log('   立體交叉最大縱坡',(mx*100).toFixed(2)+'%');assert.ok(mx<=.045);
+  assert.equal(laneY(1,c-400,stn),0);assert.ok(Math.abs(laneY(0,c-400,stn)-FLY_H)<1e-9);assert.ok(Math.abs(laneY(0,c+390,stn)-FLY_H)<1e-9);assert.equal(laneY(0,c,stn),0);assert.equal(laneY(0,c+100,stn),0);});
+T('折返：淡水與 R01 都是站前橫渡線；大安為尾軌；北投機廠在復興崗北側',()=>{const s=sitesFor(B.centers);
+  assert.equal(s[0].type,'xover');assert.equal(s[0].sd,1);assert.equal(s[3].idx,27);assert.equal(s[3].type,'xover');assert.equal(s[3].sd,-1);assert.equal(s[2].type,undefined);assert.equal(s[1].idx,5);});
+T('長時間營運（6 小時）不會塞車：任一列車連續不動（非停靠、非折返等待）不超過 5 分鐘；各折返點都持續循環',()=>{
+  const ops=new Operations({centers:B.centers,layouts,sites:sitesFor(B.centers),names:ROUTE.map(r=>r.name)});
+  const q=[];for(let i=0;i<16;i++)q.push({t:i*330,svc:'full'});for(let i=0;i<8;i++)q.push({t:165+i*330,svc:'short'});ops.schedule(q);
+  const idle={},mx={};let worst=null;
+  for(let t=0;t<21600;t+=.5){ops.step(.5);for(const a of ops.agents){const stuck=(a.phase==='run'&&a.v<.05)||(a.phase==='dwell'&&a.wait>a.dwellT+30)||(a.phase==='toPocket'&&a.v<.05);
+      idle[a.id]=stuck?(idle[a.id]||0)+.5:0;if(idle[a.id]>(mx[a.id]||0)){mx[a.id]=idle[a.id];if(mx[a.id]>(worst?.sec||0))worst={t,id:a.id,svc:a.svc,ph:a.phase,s:Math.round(a.s),sec:mx[a.id]};}}}
+  console.log('   6 小時折返次數',JSON.stringify(ops.turns),'最長連續不動',worst?worst.sec+' s '+JSON.stringify(worst):'0');
+  assert.ok((worst?.sec||0)<=300);for(const k of[0,5,23,27])assert.ok(ops.turns[k]>=8,'site '+k);});
 console.log('all done');
