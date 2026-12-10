@@ -4,6 +4,8 @@
 <body><canvas id="c"></canvas>
 <button id="helpbtn" class="p" tabindex="-1">操作說明 ?</button>
 <button id="ttbtn" class="p" tabindex="-1">時刻表</button>
+<button id="ccbtn" class="p" tabindex="-1">行控中心</button>
+<div id="cc" class="p hide"><b>行控中心</b>　<span id="ccmsg"></span><div id="cclist"></div><div id="ccfac"></div></div>
 <div id="tt" class="p hide"></div>
 <div id="help" class="p hide">
  <div class="hs common"><b>通用</b><br>C 切換視角　H 顯示/隱藏介面　F 全螢幕<br>Esc 回到選單　/ 開關本說明<br>點擊畫面鎖定滑鼠（Esc 解除）<br>左側「設定」：自動駕駛、倍速、速度上限、跳站</div>
@@ -26,7 +28,9 @@
  <div id="set" class="p"><div class="t">設定</div>
   <label class="drv"><input type="checkbox" id="auto"> 自動駕駛 (R)</label>
   <label>模擬倍速 <select id="ts"><option>1</option><option>2</option><option>5</option><option>10</option><option>20</option><option>50</option></select> ×</label>
+  <label>畫質 <select id="qual"><option value="low" selected>中（最流暢）</option><option value="mid">高</option><option value="high">超高</option><option value="ultra">極致</option></select></label>
   <label class="drv">速度上限 <input type="range" id="spd" min="20" max="160" step="5" value="80"> <span id="spdv">80</span> km/h</label>
+  <button id="turn" class="drv" title="在終點站停妥、關妥車門後，換端並經橫渡線／尾軌／機廠折返">折返（換端）</button>
   <label>跳至 <select id="jump"></select></label>
   <label>方向 <select id="dir"><option value="1">往 象山/R01 →</option><option value="-1">← 往 淡水</option></select> <button id="go">前往</button></label></div>
  <div id="vc" class="p"></div>

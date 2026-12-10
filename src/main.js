@@ -4,7 +4,7 @@ import {Track} from './track/Track.js';
 import {Train} from './train/Train.js';
 import {TrainPhysics} from './train/TrainPhysics.js';
 import {ROUTE,ROUTE_B,OPERATIONS} from './metro-data.js';
-import {HALF,PL,GATE_W,DOORS,DOOR_W,CAR_L,N_CARS,PK_STOP,SITE_DEFS_B,gateZ,zonesU,sideFor,laneXSingle} from './track/layout.js';
+import {HALF,PL,GATE_W,DOORS,DOOR_W,CAR_L,N_CARS,PK_STOP,SITE_DEFS_B,gateZ,zonesU,sideFor,laneXSingle,BEITOU_MIRROR} from './track/layout.js';
 import {StationManager} from './station/StationManager.js';
 import {Scenery} from './world/Scenery.js';
 import {DoorController} from './simulation/DoorController.js';
@@ -20,7 +20,7 @@ const UP=new THREE.Vector3(0,1,0);
 const world=new World(document.getElementById('c'));
 const track=new Track();world.scene.add(track.group);world.setCuts(track.cutSegs);const L=track.length;
 // 新北投支線（單線）：4號軌在正線 3號軌東側 4 m（x=+10.25），月台4 在其外側；由北投往 R23（北）方向出站，再右轉往新北投
-const bi=6,sb0=track.centers[bi]+ROUTE_B[0].pre,p0=track.pos(sb0),t0=track.tan(sb0),x0=new THREE.Vector3().crossVectors(UP,t0).normalize();p0.addScaledVector(x0,10.25);
+const bi=6,sb0=track.centers[bi]+ROUTE_B[0].pre,p0=track.pos(sb0),t0=track.tan(sb0),x0=new THREE.Vector3().crossVectors(UP,t0).normalize();p0.addScaledVector(x0,BEITOU_MIRROR?-10.25:10.25);
 const trackB=new Track(ROUTE_B,{h0:Math.atan2(-t0.x,-t0.z),origin:p0,siteDefs:SITE_DEFS_B,single:true});world.scene.add(trackB.group);
 // 禁建區（沿線建築不得蓋到支線／車廠／另一條線）
 const avoidA=[],avoidB=[],tp=new THREE.Vector3(),ks=track.sites.find(s=>s.yard),sgn=Math.sign(ks.px)||1;   // ks：北投機廠（復興崗北側）
@@ -41,10 +41,15 @@ const auto=new AutoPilot({physics,doors,stations:view,limits:()=>zonesU(view.map
 const ops=new Operations({centers:track.centers,layouts:ROUTE.map(r=>r.layout||'side'),sites:track.sites,names:ROUTE.map(r=>r.name)});
 const opsB=new Operations({centers:trackB.centers,layouts:['single','singleisland'],sites:[],names:ROUTE_B.map(r=>r.name),services:{shuttle:[0,1]},single:true,laneFn:(l,s)=>laneXSingle(l,s,trackB.stn)});
 {const q=[],H=OPERATIONS.fullHeadwaySec,O=OPERATIONS.shortOffsetSec;for(let i=0;i<OPERATIONS.fullTrains;i++)q.push({t:i*H,svc:'full'});for(let i=0;i<OPERATIONS.shortTrains;i++)q.push({t:O+i*H,svc:'short'});ops.schedule(q);   // 全線車班距 5 分 30 秒（北捷公布的平日尖峰值）；區間車錯開半個班距（模擬）
- opsB.schedule([{t:0,svc:'shuttle'}]);for(let i=0;i<14400;i++){ops.step(.5);opsB.step(.5);}}   // 預跑 2 小時：16 班全線車與 8 班區間車都已上線，南北兩個方向都有車
+ opsB.schedule([{t:0,svc:'shuttle'}]);}   // 預跑 2 小時：16 班全線車與 8 班區間車都已上線，南北兩個方向都有車
 // 北投機廠（復興崗北側、地面層）：3 條股道各停一列備用車（靜態）
 {const k=ks;for(let j=1;j<=k.yard;j++){const t=new Train({cab:false});t.setDestination('回送','回送　北投機廠');world.scene.add(t.group);
   t.update(k.c-(PK_STOP+110),-1,(s,o)=>track.pose(s,0,o,k.px+Math.sign(k.px)*4*j));}}
+let warm=14400;   // 預跑 2 小時（非阻塞：分散在最初的幾十個畫格內完成）
+const Pctl={agent:null,resumeAuto:false};   // 玩家列車折返時交給營運層
+const QUAL={low:{pr:1,sh:0,rad:900,load:1100,ai:3,aid:1200,mq:4},mid:{pr:1,sh:1024,rad:1300,load:1500,ai:5,aid:1800,mq:8},high:{pr:1.5,sh:2048,rad:1700,load:1800,ai:8,aid:2200,mq:12},ultra:{pr:2,sh:2048,rad:2200,load:1800,ai:10,aid:2500,mq:12}};
+let Q=QUAL.low;
+function setQuality(k){Q=QUAL[k]||QUAL.low;world.renderer.setPixelRatio(Math.min(devicePixelRatio,Q.pr));world.resize();world.setShadows(Q.sh);scenery.RAD=sceneryB.RAD=Q.rad;sm.LOAD=smB.LOAD=Q.load;}
 const pool=[];const aiTrain=k=>pool[k]??=(()=>{const t=new Train({cab:false});world.scene.add(t.group);return t;})();
 const cm=new CameraManager(world.camera,world.renderer.domElement,train,track,()=>physics.s,sm.items);
 const hud=new HUD();const ctl=bindControls({physics,cm,hud,doors,auto});
@@ -56,7 +61,7 @@ function jump(idx,dir,svc=P.svc){if(dir!==P.dir||svc!==P.svc)setDir(dir,svc);con
   for(const it of sm.items){it.pOpen[0]=it.pOpen[1]=0;}doors.reset();auto.reset();sViewJump();cm.snap();return idx;}
 let sView=0,sViewB=0;
 function sViewJump(){const s=toS(physics.s);sView=s;sm.update(s,s);scenery.update(s,s);}
-const ui=bindSettings({S,auto,stations:sm.items,jump});
+const ui=bindSettings({S,auto,stations:sm.items,jump,setQuality,turnback});setQuality('low');
 // ---- 乘客模式：在月台走動、經月台門與車門上下車、在車廂內行走、穿過貫通道 ----
 const W={ride:null,pos:new THREE.Vector3()};
 const headingOf=c=>new THREE.Euler().setFromQuaternion(c.quaternion,'YXZ').y;
@@ -107,6 +112,7 @@ function timetable(){if(tt.classList.contains('hide'))return;let b=0,bd=1e9;sm.i
 setDir(1,'full');jump(0,1,'full');setMode('driver',0);menu.style.display='flex';
 const DS={closed:'關閉',opening:'開啟中',open:'已開啟',warning:'即將關門',closing:'關閉中'};
 function info(){
+  if(Pctl.agent)return {nx:'折返中',dst:'—',eta:'—',door:'關閉',msg:'折返中：'+Pctl.agent.status,svc:svcName()};
   const cur=doors.stationHere(),nxt=cur||view.find(s=>physics.s<s.sStop-2)||view[view.length-1];
   const d=nxt.sStop-physics.s,v=physics.v,err=-d;let m=doors.msg;
   if(cur&&v<.05&&!m)m=`停車誤差 ${err>=0?'+':''}${err.toFixed(2)} m（${err>=0?'過標':'未到標'}）${Math.abs(err)<=.5?' ✓ 精準停靠':''}`;
@@ -115,29 +121,66 @@ function info(){
   else if(cur&&v<.05&&!m&&cur===view[0]&&doors.state==='closed')m=`本列車開往${view[view.length-1].name}`;
   return {nx:`${nxt.code} ${nxt.name}`,dst:cur?`${err.toFixed(2)} m`:`${Math.round(d)} m`,eta:cur?'停靠中':(v>1?Math.round(d/v)+' 秒':'—'),door:DS[doors.state],msg:m,svc:svcName()};
 }
+// ---- 玩家列車折返：交給營運層（站前橫渡線／尾軌／北投機廠），完成後方向反轉、回到正線繼續營運 ----
+const canTurn=()=>!Pctl.agent&&doors.state==='closed'&&physics.v<.1&&doors.stationHere()===view[view.length-1];
+function turnback(){const term=view[view.length-1];if(Pctl.agent)return;
+  if(!canTurn()){doors.say('請在終點站停妥、關妥車門後再按「折返」');return;}
+  const a=ops.adopt({svc:P.svc,dir:P.dir,lane:P.lane,s:toS(physics.s),tgt:term.idx});
+  if(!a){doors.say('此站折返設施已被行控停用');return;}
+  Pctl.agent=a;Pctl.resumeAuto=auto.enabled;auto.set(false);}
+function release(){const a=Pctl.agent;ops.agents.splice(ops.agents.indexOf(a),1);Pctl.agent=null;
+  setDir(a.dir,P.svc);physics.s=a.dir>0?a.s:L-a.s;physics.v=a.v;physics.notch=0;physics.cmdA=0;physics.eb=false;
+  for(const it of sm.items)it.pOpen[0]=it.pOpen[1]=it.pOpen[2]=0;doors.reset();auto.reset();if(Pctl.resumeAuto)auto.set(true,true);}
+auto.onEnd=()=>{turnback();Pctl.resumeAuto=true;};   // 自動駕駛到終點：自動折返並持續營運
+// ---- 行控中心：列車位置、指令（折返／暫停）、折返設施（橫渡線／尾軌／機廠）控制 ----
+const cc=document.getElementById('cc'),ccb=document.getElementById('ccbtn'),ccl=document.getElementById('cclist'),ccf=document.getElementById('ccfac'),ccm=document.getElementById('ccmsg');
+const STAT={IN_SERVICE:'營運中',APPROACHING_TERMINUS:'接近終點',AT_TERMINUS:'終點站',PASSENGERS_ALIGHTING:'乘客下車',REVERSING_ROUTE:'折返中',RETURNING_TO_DEPOT:'回廠中',PARKED_IN_DEPOT:'機廠整備',RETURNING_TO_MAINLINE:'回正線',READY_FOR_NEXT_TRIP:'準備發車',HELD:'已暫停',WAITING_FACILITY:'等待折返設施'};
+const lines={main:{o:ops,t:track,tag:'正線'},br:{o:opsB,t:trackB,tag:'支線'}};
+function renderCC(){if(cc.classList.contains('hide'))return;
+  const rows=[];for(const [k,l] of Object.entries(lines))for(const a of l.o.agents)if(!a.pilot)rows.push([k,l,a]);
+  const pa=Pctl.agent,pl=`<tr class="pl"><td>玩家</td><td>${svcName()}</td><td>${destLabel()}</td><td>${pa?ops.where(pa):'—'}</td><td>${pa?STAT[pa.status]||pa.status:'手動／自動'}</td><td><button data-act="pturn" ${canTurn()?'':'disabled'}>折返</button></td></tr>`;
+  ccl.innerHTML=`<table><tr><th>車號</th><th>車型*</th><th>班次</th><th>位置</th><th>目的地</th><th>狀態</th><th>操作</th></tr>${pl}`+rows.map(([k,l,a])=>`<tr><td>${l.tag==='支線'?'B':''}${a.no}</td><td>${a.model}</td><td>${{full:'全線',short:'區間車',shuttle:'支線接駁'}[a.svc]}</td><td>${l.o.where(a)}</td><td>${l.o.dest(a)}</td><td>${STAT[a.status]||a.status||'—'}</td>`
+    +`<td><button data-act="focus" data-l="${k}" data-id="${a.id}">聚焦</button>${k==='main'?`<button data-act="turn" data-l="${k}" data-id="${a.id}">${a.force?'取消折返':'折返'}</button>`:''}<button data-act="hold" data-l="${k}" data-id="${a.id}">${a.hold?'放行':'暫停'}</button></td></tr>`).join('')+'</table><small>* 車型為模擬指派（C301／C381 輪流）</small>';
+  ccf.innerHTML='<b>折返設施（橫渡線／尾軌／機廠）</b><br>'+ops.facilities().map((f,i)=>`${f.name}　${f.owner?'使用中：'+f.owner.no:'空閒'}　<button data-act="fac" data-i="${i}">${f.site.disabled?'啟用':'停用'}</button>`).join('<br>');}
+ccb.onclick=()=>{cc.classList.toggle('hide');renderCC();};ccb.onmousedown=e=>e.preventDefault();
+cc.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const act=b.dataset.act,l=lines[b.dataset.l];
+  if(act==='pturn')turnback();
+  else if(act==='fac'){const f=ops.facilities()[+b.dataset.i];f.site.disabled=!f.site.disabled;ccm.textContent=f.name+(f.site.disabled?' 已停用':' 已啟用');}
+  else if(act==='turn'||act==='hold')ccm.textContent=l.o.command(+b.dataset.id,act);
+  else if(act==='focus'){const a=l.o.agents.find(o=>o.id===+b.dataset.id);if(a){const tp2=new THREE.Vector3(),tg=l.t.tan(a.s);l.t.pose(a.s,a.lane,tp2,(a.xover||a.site)?l.o.latX(a,a.s):undefined,(a.xover||a.site)?0:undefined);
+    cm.setMode('free');world.camera.position.copy(tp2).addScaledVector(tg,-a.dir*70).add(new THREE.Vector3(0,30,0));world.camera.lookAt(tp2);
+    const eu=new THREE.Euler().setFromQuaternion(world.camera.quaternion,'YXZ');cm.yaw=eu.y;cm.pitch=eu.x;cc.classList.add('hide');}}
+  renderCC();});
 const clock=new THREE.Clock(),tmp=new THREE.Vector3();let acc=0,lastNx='',acc1=0;
 function frame(){
   requestAnimationFrame(frame);
   const dt=Math.min(clock.getDelta(),.05),sdt=dt*S.timeScale,n=Math.max(1,Math.ceil(sdt/.05)),h=sdt/n;
-  for(let i=0;i<n;i++){const s=toS(physics.s);physics.limit=track.limitAt(s,P.dir)*S.speedCap/80;physics.slope=track.tan(s).y*P.dir;
-    doors.update(h);auto.update(h);physics.update(h);
-    ops.player={s:toS(physics.s),dir:P.dir,lane:P.lane,v:physics.v};ops.step(h);opsB.step(h);}   // 倍速：拆成多個小步長
-  const sHead=toS(physics.s),cp=world.camera.position;
+  if(warm>0){const k=Math.min(warm,500);for(let i=0;i<k;i++){ops.step(.5);opsB.step(.5);}warm-=k;}
+  for(let i=0;i<n;i++){
+    if(!Pctl.agent){const s=toS(physics.s);physics.limit=track.limitAt(s,P.dir)*S.speedCap/80;physics.slope=track.tan(s).y*P.dir;
+      doors.update(h);auto.update(h);physics.update(h);ops.player={s:toS(physics.s),dir:P.dir,lane:P.lane,v:physics.v};}
+    else ops.player=null;
+    ops.step(h);opsB.step(h);}
+  if(Pctl.agent&&Pctl.agent.turned&&Pctl.agent.phase==='run'&&!Pctl.agent.xover&&!Pctl.agent.site)release();
+  const pa=Pctl.agent,sHead=pa?pa.s:toS(physics.s),cp=world.camera.position;
   sView=track.nearestS(cp,sView);sViewB=trackB.nearestS(cp,sViewB);   // 以「觀看者」位置載入：列車開走後，月台與場景仍留在你身邊
   sm.update(sHead,sView);scenery.update(sHead,sView);smB.update(sViewB,sViewB);sceneryB.update(sViewB,sViewB);
-  train.update(sHead,P.dir,(s,o)=>track.pose(s,P.lane,o));
+  track.cull(sView,Q.rad);trackB.cull(sViewB,Q.rad);   // 效能：只繪製視點附近的軌道
+  if(pa){const sp=pa.xover||pa.site;train.update(pa.s,pa.dir,(s,o)=>track.pose(s,pa.lane,o,sp?ops.latX(pa,s):undefined,sp?0:undefined));train.setDoors(sideFor(sm.items[pa.tgt].layout,pa.lane,pa.dir),pa.door);}
+  else train.update(sHead,P.dir,(s,o)=>track.pose(s,P.lane,o));
   const inf=info();if(inf.nx!==lastNx){lastNx=inf.nx;train.setDestination(destLabel(),`${destLabel()}　下一站 ${inf.nx}　請勿倚靠車門　Please stand clear of the doors`);}
   for(const m of[sm,smB])for(const it of m.items)for(let l=0;l<3;l++)it.o[l]=it.pOpen[l];
   const near=[];
   for(const [o,t,m] of[[ops,track,sm],[opsB,trackB,smB]])for(const a of o.agents){
     if(a.door>0){const it=m.items[a.tgt],ln=(a.lane===2&&it.layout!=='beitou')?0:a.lane;it.o[ln]=Math.max(it.o[ln],a.door);}   // 2號軌只在北投有獨立月台
-    t.pos(a.s,tmp);const d=tmp.distanceTo(cp);if(d<2200)near.push([d,a,o,t,m]);}
+    if(a.pilot)continue;t.pos(a.s,tmp);const d=tmp.distanceTo(cp);if(d<Q.aid)near.push([d,a,o,t,m]);}
   near.sort((x,y)=>x[0]-y[0]);pool.forEach(t=>t.group.visible=false);
-  near.slice(0,8).forEach(([,a,o,t,m],k)=>{const tr=aiTrain(k);tr.group.visible=true;tr.setDestination(o.dest(a),`${o.dest(a)}　下一站 ${o.names[a.tgt]}　請勿倚靠車門`);
-    tr.setDoors(sideFor(m.items[a.tgt].layout,a.lane,a.dir),a.door);tr.update(a.s,a.dir,(s,out)=>t.pose(s,a.lane,out,o.latX(a,s),o.latY(a,s)));});
+  near.slice(0,Q.ai).forEach(([d,a,o,t,m],k)=>{const tr=aiTrain(k);tr.group.visible=true;tr.near=d<250;tr.setDestination(o.dest(a),`${o.dest(a)}　下一站 ${o.names[a.tgt]}　請勿倚靠車門`);
+    tr.setDoors(sideFor(m.items[a.tgt].layout,a.lane,a.dir),a.door);
+    tr.update(a.s,a.dir,(s,out)=>{const sp=a.xover||a.site;t.pose(s,a.lane,out,sp?o.latX(a,s):undefined,sp?0:undefined);});});   // 一般行駛的橫向位置直接取自軌道本身（與鋼軌一致，不會偏離軌道）
   sm.apply();smB.apply();
-  acc+=dt;if(acc>1/12){acc=0;train.tick(1/12);pool.forEach(t=>t.group.visible&&t.tick(1/12));sm.tick(1/12);smB.tick(1/12);}
-  acc1+=dt;if(acc1>1){acc1=0;sm.updateBoards(ops);smB.updateBoards(opsB);timetable();}   // 月台看板／時刻表：每秒更新「幾分鐘後進站」
+  acc+=dt;if(acc>1/Q.mq){const k=acc;acc=0;train.tick(k);for(const t of pool)if(t.group.visible&&t.near)t.tick(k);sm.tick(k,cp);smB.tick(k,cp);}   // 跑馬燈：降頻、只更新附近
+  acc1+=dt;if(acc1>1){acc1=0;sm.updateBoards(ops);smB.updateBoards(opsB);timetable();renderCC();ui.turnBtn.disabled=!canTurn();}
   world.ground.position.x=Math.round(cp.x/20)*20;world.ground.position.z=Math.round(cp.z/20)*20;
   if(cm.mode==='walk')walk(dt);else cm.update(dt);
   world.setUnderground(THREE.MathUtils.clamp((-8.5-cp.y)/5.5,0,1));   // 鏡頭在地面以下 → 隧道照明（無天光）

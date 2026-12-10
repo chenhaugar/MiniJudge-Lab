@@ -9,7 +9,7 @@ export class AutoPilot{
     const here=d.stationHere();
     if(here&&!this.serviced.has(here)&&p.v<.05){this.serviced.add(here);this.t=0;d.toggle();p.setNotch(-4);return;}
     const nxt=this.stations.find(s=>!this.serviced.has(s)&&s.sStop>p.s-3);
-    if(!nxt){p.setNotch(-5);if(p.v<.05)this.set(false);return;}
+    if(!nxt){p.setNotch(-5);if(p.v<.05){this.set(false);if(this.onEnd)this.onEnd();}return;}
     const v=p.v,dist=nxt.sStop-.3-p.s;
     let aReq=dist>.4?v*v/(2*Math.max(dist-v*.5,.3)):0;                                   // 進站所需減速度（含煞車延遲）
     for(const [from,lim] of this.limits()){const ds=from-p.s;if(ds>0&&v>lim)aReq=Math.max(aReq,(v*v-lim*lim)/(2*Math.max(ds-v*.5,.3)));}   // 前方限速

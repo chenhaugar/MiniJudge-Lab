@@ -23,9 +23,11 @@ export class World{
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform vec4 uSeg[64];uniform int uN;\nfloat dseg(vec2 p,vec4 s){vec2 a=s.xy,b=s.zw,pa=p-a,ba=b-a;float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.);return length(pa-ba*h);}').replace('void main() {','void main() {\nfor(int i=0;i<64;i++){if(i>=uN)break;if(dseg(vWP.xz,uSeg[i])<7.3)discard;}');};return gm;})());
     g.rotation.x=-Math.PI/2;g.position.set(100,GROUND_Y,850);g.receiveShadow=true;this.scene.add(g);
     const onResize=()=>{r.setSize(innerWidth,innerHeight,false);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();};
-    addEventListener('resize',onResize);onResize();
+    this.resize=onResize;addEventListener('resize',onResize);onResize();
   }
   followSun(p){this.sun.target.position.copy(p);this.sun.position.copy(p).add(new THREE.Vector3(60,90,40));this.sun.target.updateMatrixWorld();}
+  setShadows(size){const r=this.renderer;r.shadowMap.enabled=size>0;this.sun.castShadow=size>0;if(size>0){this.sun.shadow.map?.dispose();this.sun.shadow.map=null;this.sun.shadow.mapSize.set(size,size);}
+    this.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});}   // 畫質：陰影開關與解析度
   setCuts(segs){this._cuts=segs.slice(0,64);if(this.gu)this._applyCuts();}
   _applyCuts(){this._cuts.forEach((s,i)=>this.gu.uSeg.value[i].set(...s));this.gu.uN.value=this._cuts.length;}
   setUnderground(f){this.ug=f;this.hemi.intensity=1.1*(1-f)+.3*f;this.sun.intensity=2.6*(1-f);this.scene.environment=f>.5?null:this.envTex;

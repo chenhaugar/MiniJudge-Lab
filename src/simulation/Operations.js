@@ -6,7 +6,7 @@ const sm=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t);};
 export class Operations{
   // services：{服務名:[起站序號,終站序號]}；turnVia：{服務名:{終點站序號:實際折返點的車站序號}}（區間車在北投終點後經正線北行到北投機廠折返）
   constructor({centers,layouts,sites,names=[],services,single=false,laneFn,turnVia}){Object.assign(this,{single,c:centers,n:centers.length,sites,names,t:0,id:1,agents:[],q:[],player:null,turns:{}});
-    this.services=services||{full:[0,centers.length-1],short:[6,23]};this.turnVia=turnVia||(services?{}:{short:{6:5}});
+    this.services=services||{full:[0,centers.length-1],short:[6,23]};this.turnVia=turnVia||(services?{}:{short:{6:5}});this.facilityVia={6:5};   // 北投站的折返一律經北投機廠（復興崗北側）
     this.stn=centers.map((c,i)=>({c,layout:layouts[i]}));this.laneFn=laneFn||((l,s)=>laneX(l,s,this.stn,this.sites));
     // 互斥區：① 尾軌／車廠岔口（折返列車 vs 正線通過列車）② 淡水站前橫渡線 ③ 北投兩處交叉換邊（南行 vs 北行）
     this.zones=sites.map(k=>{if(k.type==='xover')return {...xoZone(k),xo:k};
@@ -23,10 +23,21 @@ export class Operations{
   spawn(svc){const [i0]=this.range(svc);
     if(this.single){if(this.agents.length)return false;this.agents.push(this.mk(svc,{dir:1,lane:0,s:this.c[i0]+HALF,phase:'dwell',tgt:i0,turnTgt:i0}));return true;}   // 單線支線：由起點月台直接發車
     const via=this.turnVia[svc]?.[i0]??i0,site=this.siteOf(via,-1);
+    if(site.disabled)return false;   // 折返設施被行控停用
     if(site.type==='xover'){const ln=site.dir<0?1:0;if(!this.platformFree(i0,ln)||!this.zoneClear(site,null))return false;   // 站前橫渡線端：在月台換端後出發
       this.agents.push(this.mk(svc,{dir:site.dir,lane:ln,s:site.c+site.dir*HALF,phase:'reverse',tgt:i0,turnTgt:i0,xsite:site}));return true;}
     if(this.busy(site))return false;                                                                  // 由車廠出車
     this.agents.push(this.mk(svc,{dir:-1,lane:1,s:site.c+site.dir*PK_STOP,phase:'pocket',wait:30,tgt:i0,turnTgt:i0,site}));return true;}
+  // ---- 行控中心：玩家列車交給營運層折返、指令、折返設施、位置 ----
+  adopt({svc,dir,lane,s,tgt}){const via=this.turnVia[svc]?.[tgt]??this.facilityVia[tgt]??tgt,site=this.single?null:this.siteOf(via,dir);
+    if(!this.single&&(!site||site.disabled))return null;                                              // 無折返設施或被停用
+    const a=this.mk(svc,{dir,lane,s,phase:'dwell',tgt,turnTgt:tgt,pilot:true,wait:20,dwellT:20});this.agents.push(a);return a;}
+  command(id,cmd){const a=this.agents.find(o=>o.id===id);if(!a)return '找不到這列車';
+    if(cmd==='hold'){a.hold=!a.hold;return a.hold?`${a.no} 已暫停`:`${a.no} 已放行`;}
+    if(cmd==='turn'){if(a.pilot)return '玩家列車請按「折返」';a.force=!a.force;return a.force?`${a.no} 將在下一個有折返設施的停靠站（淡水／北投／大安／R01）折返`:`${a.no} 取消折返`;}
+    return '未知指令';}
+  facilities(){return this.sites.map(k=>({site:k,name:`${this.names[k.idx]} ${k.type==='xover'?'站前橫渡線':k.yard?'北投機廠聯絡線':'尾軌（袋狀軌）'}`,owner:this.agents.find(o=>o.site===k||o.xover===k)}));}
+  where(a){let b=0,bd=1e9;this.c.forEach((c,i)=>{const d=Math.abs(c-a.s);if(d<bd){bd=d;b=i;}});return bd<60?`${this.names[b]}站`:`離${this.names[b]}站 ${Math.round(bd)} m`;}
   latY(a,s=a.s){return a.xover||a.site||this.single?0:laneY(a.lane,s,this.stn);}   // 立體交叉的高程
   latX(a,s=a.s){return a.xover?xoverX(a.xover,a.xfrom,s,this.laneFn):a.site?connX(a.lane,s,a.site,this.stn,this.sites):this.laneFn(a.lane,s);}
   dest(a){const [i0,i1]=this.range(a.svc);return (LBL[a.svc]||'')+'往 '+(this.names[a.dir>0?i1:i0]||'');}
@@ -68,10 +79,12 @@ export class Operations{
   move(a,target,dt,lim,lead){
     const dist=a.dir*(target-a.s);let vmax=Math.min(lim,Math.sqrt(2*AB*Math.max(dist-.3-a.v*.4,0)));
     if(lead!==null)vmax=Math.min(vmax,Math.sqrt(2*AB*Math.max(lead-60,0)));
+    if(a.hold)vmax=0;
     a.v=Math.max(0,a.v+Math.max(-AB*1.2*dt,Math.min(AA*dt,vmax-a.v)));a.s+=a.dir*a.v*dt;
     if(dist<=.3||dist-a.v*dt<=.05){a.s=target;a.v=0;return true;}return false;}
   stepAgent(a,dt){
     const [i0,i1]=this.range(a.svc);
+    if(a.hold&&a.phase!=='run'&&a.phase!=='toPocket'){a.status='HELD';return;}   // 行控暫停
     if(a.phase==='run'||a.phase==='toPocket'){
       const run=a.phase==='run',tgt=run?this.c[a.tgt]+a.dir*HALF:a.site.c+a.site.dir*PK_STOP;
       let lim=limitFor(a.s,a.dir,this.c);if(a.site)lim=Math.min(lim,run?9:7);
@@ -81,10 +94,13 @@ export class Operations{
       if(a.phase!=='dwell')a.door=0;
     }else if(a.phase==='dwell'){
       a.wait+=dt;a.v=0;a.door=Math.max(0,Math.min(1,a.wait/3,(a.dwellT-a.wait)/3));
-      if(a.wait>=a.dwellT){const term=(a.dir>0&&a.tgt===i1)||(a.dir<0&&a.tgt===i0);
-        if(term){const via=this.turnVia[a.svc]?.[a.tgt]??a.tgt,site=this.single?null:this.siteOf(via,a.dir);
-          if(this.single||(site&&site.type==='xover')){a.phase='reverse';a.wait=0;a.door=0;a.xsite=site||null;a.turnTgt=a.tgt;}   // 在月台換端（單線支線／站前橫渡線）
-          else if(site&&!this.busy(site)&&this.zoneClear(site,a)){a.site=site;a.turnTgt=a.tgt;a.phase='toPocket';a.door=0;}}
+      if(a.wait>=a.dwellT){let term=(a.dir>0&&a.tgt===i1)||(a.dir<0&&a.tgt===i0);
+        const via0=this.turnVia[a.svc]?.[a.tgt]??this.facilityVia[a.tgt]??a.tgt;
+        if(a.force&&!term&&(this.single||this.siteOf(via0,a.dir)))term=true;else if(a.force&&!term&&!this.siteOf(via0,a.dir))a.force=false;   // 行控指令：在有折返設施的站折返
+        if(term){const via=this.turnVia[a.svc]?.[a.tgt]??this.facilityVia[a.tgt]??a.tgt,site=this.single?null:this.siteOf(via,a.dir);
+          if(site&&site.disabled){a.status='WAITING_FACILITY';a.v=0;return;}   // 折返設施被停用：在月台等待
+          if(this.single||(site&&site.type==='xover')){a.phase='reverse';a.wait=0;a.door=0;a.xsite=site||null;a.turnTgt=a.tgt;a.force=false;}   // 在月台換端（單線支線／站前橫渡線）
+          else if(site&&!this.busy(site)&&this.zoneClear(site,a)){a.site=site;a.turnTgt=a.tgt;a.phase='toPocket';a.door=0;a.force=false;}}
         else if(!a.xover||this.zoneClear(a.xover,a)){a.tgt+=a.dir;a.phase='run';a.door=0;}}
     }else if(a.phase==='reverse'){
       a.wait+=dt;a.v=0;a.door=0;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {PL,GATE_W,gateZ} from '../track/layout.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {PL,GATE_W,gateZ,BEITOU_MIRROR} from '../track/layout.js';
 import {GROUND_Y} from '../track/Track.js';
 import {Marquee} from '../ui/Marquee.js';
 const UP=new THREE.Vector3(0,1,0);
@@ -28,7 +29,8 @@ export class Station{
     x.fillStyle='#fff';x.font='bold 54px "Noto Sans TC",sans-serif';x.textAlign='center';x.fillText(`${code}  ${name}`,256,82);
     this.tex=new THREE.CanvasTexture(cv);this.tex.colorSpace=THREE.SRGBColorSpace;
     this.boards=[0,1,2].map(()=>{const m=new Marquee(512,64,{size:34});m.set(`${code} ${name}`);return m;});   // 進站預報看板（每個月台一塊）
-    const gates=gateZ(),add=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};
+    const gates=gateZ(),buckets=new Map(),add=(w,h,d,m,x,y,z)=>{if(!buckets.has(m))buckets.set(m,[]);buckets.get(m).push(new THREE.BoxGeometry(w,h,d).translate(x,y,z));},   // 靜態方塊依材質合併（效能）
+      addMesh=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o;};   // 可動門扇另外個別建立
     const sign=(x,y,z,ry,ln)=>{for(const [tx,h,yy] of[[this.tex,1.1,y],[this.boards[ln].tex,.56,y-.85]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(4.5,h),new THREE.MeshBasicMaterial({map:tx}));b.rotation.y=ry;b.position.set(x,yy,z);g.add(b);}};
     const piers=xx=>{if(pierH>3)for(let z=-90;z<=90;z+=30)add(1.4,pierH,1.4,mt.conc,xx,gyl+pierH/2,z);};
     const psd=(lane,xt,out)=>{ // out=+1/-1：月台在軌道的哪一側
@@ -36,7 +38,7 @@ export class Station{
       a(.16,.4,PL,mt.hdr,1.95,3.8,0);a(.5,.02,PL,mt.yel,2.4,1.01,0);                         // 門頭、黃色警示線
       let prev=-PL/2;
       for(const gz of[...gates,PL/2+GATE_W/2]){const A=prev,Bz=gz-GATE_W/2;if(Bz>A){a(.06,1.9,Bz-A,psdMat(Bz-A),2.05,2.55,(A+Bz)/2);a(.14,.6,Bz-A,mt.base,1.95,1.3,(A+Bz)/2);}prev=gz+GATE_W/2;}   // 固定段：金屬下裙板 + 玻璃
-      for(const gz of gates)for(const dir of[-1,1]){const m=a(.06,2.5,GATE_W/2,psdMat(GATE_W/2),1.92,2.25,gz+dir*GATE_W/4);this.leaves[lane].push({m,z0:gz+dir*GATE_W/4,dir});}   // 滑動門扇（1.8 m 開口）
+      for(const gz of gates)for(const dir of[-1,1]){const m=addMesh(.06,2.5,GATE_W/2,psdMat(GATE_W/2),xt+out*1.92,2.25,gz+dir*GATE_W/4);this.leaves[lane].push({m,z0:gz+dir*GATE_W/4,dir});}   // 滑動門扇（1.8 m 開口）
       const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.18,2.6,.18),mt.base,gates.length*2),lamps=new THREE.InstancedMesh(new THREE.BoxGeometry(.05,.12,.6),mt.green,gates.length),
         disp=new THREE.InstancedMesh(new THREE.BoxGeometry(.04,.16,.5),mt.amber,gates.length),M4=new THREE.Matrix4();
       gates.forEach((gz,i)=>{M4.setPosition(xt+out*1.95,2.3,gz-GATE_W/2);posts.setMatrixAt(2*i,M4);M4.setPosition(xt+out*1.95,2.3,gz+GATE_W/2);posts.setMatrixAt(2*i+1,M4);
@@ -53,11 +55,13 @@ export class Station{
       for(const z of[-50,-17,17,50]){sign(cx+.3,4.5,z,Math.PI/2,lb);sign(cx-.3,4.5,z,-Math.PI/2,la);}
       this.platform[la]={xt:xa,out:1,uMax:xb-xa-2.2};this.platform[lb]={xt:xb,out:-1,uMax:xb-xa-2.2};};
     const xa=track.laneX(0,c),xb=track.laneX(1,c);
-    if(layout==='beitou'){add(30,1,PL+250,mt.deck,-3,-1.2,0);islandPlat(2,track.laneX(2,c),0,xa);sidePlat(1,xb,-1);}   // 西→東：月台1(側式,往淡水) | 1號軌 | 2號軌 | 月台2/3(島式) | 3號軌；4號軌與月台4 在支線 Track 上
+    if(layout==='beitou'){if(BEITOU_MIRROR){add(27,1,PL+250,mt.deck,4.5,-1.2,0);islandPlat(0,xa,2,track.laneX(2,c));sidePlat(1,xb,1);}   // 面向南行 左→右：月台1(側式) | 1號軌 | 2號軌 | 月台2/3(島式) | 3號軌 | 4號軌 | 月台4
+      else{add(30,1,PL+250,mt.deck,-3,-1.2,0);islandPlat(2,track.laneX(2,c),0,xa);sidePlat(1,xb,-1);}}   // 西→東：月台1(側式,往淡水) | 1號軌 | 2號軌 | 月台2/3(島式) | 3號軌；4號軌與月台4 在支線 Track 上
     else if(layout==='island'){add(ug?22:17,1,PL+(ug?90:250),mt.deck,0,-1.2,0);islandPlat(0,xa,1,xb);}
     else if(layout==='singleisland'){add(17,1,PL+250,mt.deck,0,-1.2,0);islandPlat(0,xa,1,xb);}   // 新北投：島式 2 股道
-    else if(layout==='single'){add(12,1,PL+120,mt.deck,-3,-1.2,0);sidePlat(0,0,-1);}                                   // 單線支線：月台在右側（月台4 / 新北投）
+    else if(layout==='single'){add(12,1,PL+120,mt.deck,BEITOU_MIRROR?3:-3,-1.2,0);sidePlat(0,0,BEITOU_MIRROR?1:-1);}                                   // 單線支線：月台在右側（月台4 / 新北投）
     else{if(ug)add(22,1,PL+90,mt.deck,0,-1.2,0);sidePlat(0,xa,-1);sidePlat(1,xb,1);}
+    for(const [m,gs] of buckets){const mesh=new THREE.Mesh(mergeGeometries(gs),m);mesh.castShadow=!m.transparent;mesh.receiveShadow=true;g.add(mesh);}
     g.updateMatrixWorld(true);
   }
   setOpen(lane,o){for(const l of this.leaves[lane]||[])l.m.position.z=l.z0+l.dir*(GATE_W/2)*o;}

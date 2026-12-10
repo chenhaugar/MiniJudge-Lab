@@ -4,7 +4,7 @@ import {ROUTE} from '../src/metro-data.js';
 import {Operations} from '../src/simulation/Operations.js';
 import {platStep,carStep,canBoard,BOARD_V} from '../src/simulation/WalkRules.js';
 import {LEVEL} from '../src/track/layout.js';
-import {FLY_H,laneY,SITE_DEFS_B,sideFor,PK_X,PK_START,PK_BLEND,sitesFor,laneX,laneXSingle,connX,gateZ,TRAIN_LEN,HALF,PL,CAR_L,PK_STOP,ISLAND_X} from '../src/track/layout.js';
+import {DEPOT_PX,BEITOU_MIRROR,FLY_H,laneY,SITE_DEFS_B,sideFor,PK_X,PK_START,PK_BLEND,sitesFor,laneX,laneXSingle,connX,gateZ,TRAIN_LEN,HALF,PL,CAR_L,PK_STOP,ISLAND_X} from '../src/track/layout.js';
 let n=0;const T=(name,f)=>{f();console.log('PASS',name);n++;};
 const B=buildRoute(ROUTE,.8),layouts=ROUTE.map(r=>r.layout||'side'),stn=B.centers.map((c,i)=>({c,layout:layouts[i]}));
 T('路線：折返站直線區夠長（淡水/北投前 420、大安/R01 後 420），站間連接段 ≥ 300 m',()=>{
@@ -52,7 +52,7 @@ T('折返線不再擠在一起：折返軌與兩側正線間距 ≥ 3.9 m（北�
       mn=Math.min(mn,Math.abs(laneX(0,s,stn2,sites)-px),Math.abs(laneX(1,s,stn2,sites)-px));}
     assert.ok(mn>=3.9,'site '+k.idx+' spacing '+mn);}
   let prev=laneX(0,sites[2].c+80,stn,sites);for(let s=sites[2].c+80;s<=sites[2].c+700;s+=1){const x=laneX(0,s,stn,sites);assert.ok(Math.abs(x-prev)<.2);prev=x;}});
-T('北投機廠在復興崗(R23)北側地面：西側 -30 m、3 條股道；淡水為站前橫渡線',()=>{const s=sitesFor(B.centers)[1];assert.equal(s.idx,5);assert.equal(ROUTE[5].code,'R23');assert.equal(ROUTE[5].type,'ground');assert.equal(s.px,-30);assert.equal(sitesFor(B.centers)[0].type,'xover');assert.equal(s.yard,3);assert.equal(s.outLane,2);assert.equal(ROUTE[6].code,'R22');assert.equal(ROUTE[6].layout,'beitou');});
+T('北投機廠在復興崗(R23)北側地面：西側 -30 m、3 條股道；淡水為站前橫渡線',()=>{const s=sitesFor(B.centers)[1];assert.equal(s.idx,5);assert.equal(ROUTE[5].code,'R23');assert.equal(ROUTE[5].type,'ground');assert.equal(s.px,DEPOT_PX);assert.equal(sitesFor(B.centers)[0].type,'xover');assert.equal(s.yard,3);assert.equal(s.outLane,2);assert.equal(ROUTE[6].code,'R22');assert.equal(ROUTE[6].layout,'beitou');});
 T('進站預報：各站兩個方向都有「幾分鐘後進站」，依時間排序；區間車只出現在北投～大安',()=>{
   const ops=new Operations({centers:B.centers,layouts,sites:sitesFor(B.centers),names:ROUTE.map(r=>r.name)});
   const q=[];for(let i=0;i<11;i++)q.push({t:i*480,svc:'full'});for(let i=0;i<6;i++)q.push({t:240+i*480,svc:'short'});ops.schedule(q);for(let i=0;i<7200;i++)ops.step(.5);
@@ -61,14 +61,14 @@ T('進站預報：各站兩個方向都有「幾分鐘後進站」，依時間�
     for(const x of a){assert.ok(x.sec>=0&&x.sec<7200);if(x.svc==='short'){shortSeen=true;assert.ok(idx>=6&&idx<=23,'short at '+idx);assert.ok(x.dest.startsWith('區間車'));}}if(a.length)any++;}
   console.log('   有預報的站×方向 =',any,'／56；大安(R05)往北投：',JSON.stringify(ops.arrivals(23,1,3).map(x=>x.dest+' '+Math.round(x.sec/60)+'分')));
   assert.ok(any>=50);assert.ok(shortSeen);});
-T('北投 4 個月台（西→東）：月台1|1號軌(往淡水)|2號軌|月台2/3|3號軌(往象山)|4號軌(支線)；左側通行段、軌距 ≥ 4 m、軌位連續',()=>{
-  const c=B.centers[6],L=(l,s)=>laneX(l,s,stn,[]);
-  assert.equal(L(1,c),-10.25);assert.equal(L(2,c),-6.25);assert.equal(L(0,c),6.25);                         // 1號軌、2號軌、3號軌
-  assert.ok(L(2,c)-L(1,c)>=4-1e-9);assert.ok(L(0,c)-L(2,c)>=12.5-1e-9);assert.ok(10.25-L(0,c)>=4-1e-9);   // 支線 4號軌在 +10.25
-  for(let s=c-250;s<=c+250;s++){assert.ok(L(2,s)-L(1,s)>=4-1e-9);assert.ok(L(0,s)>=L(2,s)-1e-9);}          // 站區內左側通行：北行在西側、南行在東側，1號軌與2號軌不交叉
-  assert.equal(L(0,c+700),-2);assert.equal(L(1,c+700),2);assert.equal(L(0,c-700),-2);assert.equal(L(1,c-700),2);   // 站外為右側通行
+T('北投 4 個月台（面向南行 左→右）：月台1|1號軌(往淡水)|2號軌|月台2/3|3號軌(往象山)|4號軌(支線)；軌距 ≥ 4 m、軌位連續、右側通行不交叉',()=>{
+  assert.ok(BEITOU_MIRROR);const c=B.centers[6],L=(l,s)=>laneX(l,s,stn,[]);
+  assert.equal(L(1,c),10.25);assert.equal(L(2,c),6.25);assert.equal(L(0,c),-6.25);                          // 左(+X)→右(-X)：1號軌、2號軌、(島式月台)、3號軌；4號軌(支線)在 -10.25
+  assert.ok(L(1,c)-L(2,c)>=4-1e-9);assert.ok(L(2,c)-L(0,c)>=12.5-1e-9);assert.ok(L(0,c)+10.25>=4-1e-9);
+  for(let s=c-700;s<=c+700;s++){assert.ok(L(1,s)-L(2,s)>=4-1e-9);assert.ok(L(2,s)>=L(0,s)-1e-9);}          // 全程不交叉（右側通行）
+  assert.equal(L(0,c+700),-2);assert.equal(L(1,c+700),2);assert.equal(L(2,c+700),-2);
   for(const l of[0,1,2]){let p=L(l,c-600);for(let s=c-600;s<=c+600;s++){const v=L(l,s);assert.ok(Math.abs(v-p)<.2,'jump '+l+' '+s);p=v;}}
-  assert.equal(sideFor('beitou',0,1),-1);assert.equal(sideFor('beitou',1,-1),1);assert.equal(sideFor('beitou',2,1),1);assert.equal(sideFor('island',0,1),1);assert.equal(sideFor('single',0,1),-1);assert.equal(sideFor('singleisland',0,-1),-1);});
+  assert.equal(sideFor('beitou',0,1),1);assert.equal(sideFor('beitou',1,-1),-1);assert.equal(sideFor('beitou',2,1),-1);assert.equal(sideFor('island',0,1),1);assert.equal(sideFor('single',0,1),1);assert.equal(sideFor('single',0,-1),-1);assert.equal(sideFor('singleisland',0,-1),-1);});
 T('區間車在北投：月台1 終點，北行到北投機廠折返後，由 2號軌(月台2) 往大安發車',()=>{
   const ops=new Operations({centers:B.centers,layouts,sites:sitesFor(B.centers),names:ROUTE.map(r=>r.name)});
   ops.schedule([{t:0,svc:'short'}]);let lane2=0,deptLane=null;
@@ -101,10 +101,9 @@ T('新北投支線：北投月台4 單線往 R23 方向（北）出站、新北�
   const stB=[{c:560,layout:'single'},{c:1760,layout:'singleisland'}];
   assert.equal(laneXSingle(0,560,stB),0);assert.equal(laneXSingle(0,1760,stB),-6.25);assert.equal(laneXSingle(1,1760,stB),6.25);assert.equal(laneXSingle(0,1000,stB),0);
   let p=0;for(let s=1300;s<=1800;s++){const v=laneXSingle(0,s,stB);assert.ok(Math.abs(v-p)<.2);p=v;}});
-T('北投立體交叉：南行軌抬高 7.5 m 跨過北行軌，縱坡 ≤ 4.5%，站內月台區為 0',()=>{
-  const c=B.centers[6];let mx=0,prev=laneY(0,c-700,stn);for(let s=c-700;s<=c+800;s++){const y=laneY(0,s,stn);mx=Math.max(mx,Math.abs(y-prev));prev=y;}
-  console.log('   立體交叉最大縱坡',(mx*100).toFixed(2)+'%');assert.ok(mx<=.045);
-  assert.equal(laneY(1,c-400,stn),0);assert.ok(Math.abs(laneY(0,c-400,stn)-FLY_H)<1e-9);assert.ok(Math.abs(laneY(0,c+390,stn)-FLY_H)<1e-9);assert.equal(laneY(0,c,stn),0);assert.equal(laneY(0,c+100,stn),0);});
+T('北投配置為右側通行（鏡像版）：不需要立體交叉，各軌高程皆為 0；若改用左側通行（BEITOU_MIRROR=false）則南行軌抬高 7.5 m 跨過北行軌',()=>{
+  const c=B.centers[6];for(const l of[0,1,2])for(let s=c-800;s<=c+800;s+=20)assert.equal(laneY(l,s,stn),BEITOU_MIRROR?0:laneY(l,s,stn));
+  if(BEITOU_MIRROR){assert.equal(laneY(0,c-400,stn),0);}else{assert.ok(Math.abs(laneY(0,c-400,stn)-FLY_H)<1e-9);}});
 T('折返：淡水與 R01 都是站前橫渡線；大安為尾軌；北投機廠在復興崗北側',()=>{const s=sitesFor(B.centers);
   assert.equal(s[0].type,'xover');assert.equal(s[0].sd,1);assert.equal(s[3].idx,27);assert.equal(s[3].type,'xover');assert.equal(s[3].sd,-1);assert.equal(s[2].type,undefined);assert.equal(s[1].idx,5);});
 T('長時間營運（6 小時）不會塞車：任一列車連續不動（非停靠、非折返等待）不超過 5 分鐘；各折返點都持續循環',()=>{
@@ -115,4 +114,24 @@ T('長時間營運（6 小時）不會塞車：任一列車連續不動（非停
       idle[a.id]=stuck?(idle[a.id]||0)+.5:0;if(idle[a.id]>(mx[a.id]||0)){mx[a.id]=idle[a.id];if(mx[a.id]>(worst?.sec||0))worst={t,id:a.id,svc:a.svc,ph:a.phase,s:Math.round(a.s),sec:mx[a.id]};}}}
   console.log('   6 小時折返次數',JSON.stringify(ops.turns),'最長連續不動',worst?worst.sec+' s '+JSON.stringify(worst):'0');
   assert.ok((worst?.sec||0)<=300);for(const k of[0,5,23,27])assert.ok(ops.turns[k]>=8,'site '+k);});
+T('行控：指令「折返」可在大安尾軌折返、「暫停」會停車、停用折返設施會等待、玩家列車可交給營運層折返並完成',()=>{
+  const mk=()=>new Operations({centers:B.centers,layouts,sites:sitesFor(B.centers),names:ROUTE.map(r=>r.name)});
+  // ① 強制折返：全線車停在大安(R05)，下達折返 → 進尾軌 → 換向，之後往北行
+  let ops=mk();let a=ops.mk('full',{dir:1,lane:0,s:ops.c[23]+HALF,phase:'dwell',tgt:23,wait:5,force:true});ops.agents.push(a);
+  for(let t=0;t<900&&!(a.turned&&a.phase==='run'&&!a.site);t+=.5)ops.step(.5);
+  assert.equal(a.dir,-1);assert.equal(a.lane,1);assert.ok(a.turned);assert.equal(a.force,false);assert.equal(ops.turns[23],1);
+  // ② 暫停／放行
+  ops=mk();a=ops.mk('full',{dir:1,lane:0,s:ops.c[3],phase:'run',tgt:4,turnTgt:4});ops.agents.push(a);for(let t=0;t<20;t+=.5)ops.step(.5);assert.ok(a.v>5);
+  ops.command(a.id,'hold');for(let t=0;t<40;t+=.5)ops.step(.5);assert.equal(a.v,0);ops.command(a.id,'hold');for(let t=0;t<20;t+=.5)ops.step(.5);assert.ok(a.v>1);
+  // ③ 停用折返設施 → 在站等待；啟用後折返
+  ops=mk();a=ops.mk('full',{dir:1,lane:0,s:ops.c[23]+HALF,phase:'dwell',tgt:23,wait:5,force:true});ops.agents.push(a);const site=ops.siteOf(23,1);site.disabled=true;
+  for(let t=0;t<120;t+=.5)ops.step(.5);assert.equal(a.phase,'dwell');assert.equal(a.status,'WAITING_FACILITY');site.disabled=false;
+  for(let t=0;t<900&&!a.turned;t+=.5)ops.step(.5);assert.ok(a.turned);
+  // ④ 玩家列車折返：R01（站前橫渡線）、大安（尾軌）、淡水（橫渡線）、區間車北投（經機廠）都能完成，完成後方向反轉並回到正線
+  for(const [svc,dir,lane,tgt] of[['full',1,0,27],['short',1,0,23],['full',-1,1,0],['short',-1,1,6]]){
+    ops=mk();const p=ops.adopt({svc,dir,lane,s:ops.c[tgt]+dir*HALF,tgt});assert.ok(p,svc+tgt);
+    let t=0;for(;t<1500&&!(p.turned&&p.phase==='run'&&!p.xover&&!p.site);t+=.5)ops.step(.5);
+    console.log('   玩家折返',svc,'站序',tgt,'用時',Math.round(t),'s 新方向',p.dir,'軌',p.lane);assert.ok(t<1500);assert.equal(p.dir,-dir);}
+  ops=mk();ops.sites.forEach(k=>k.disabled=true);assert.equal(ops.adopt({svc:'full',dir:1,lane:0,s:ops.c[27]+HALF,tgt:27}),null);   // 折返設施停用 → 不能折返
+  assert.equal(mk().facilities().length,4);assert.ok(mk().where({s:ops.c[10]+5}).includes(ROUTE[10].name));});
 console.log('all done');

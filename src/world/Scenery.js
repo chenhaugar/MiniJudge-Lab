@@ -2,18 +2,18 @@ import * as THREE from 'three';
 import {GROUND_Y} from '../track/Track.js';
 import {PL} from '../track/layout.js';
 // 沿全線連續生成的沿線景觀（以 400 m 分塊、依玩家位置動態載入／釋放）：不再只有車站附近才有場景。
-const CH=400,RAD=1700,UP=new THREE.Vector3(0,1,0);
+const CH=400,UP=new THREE.Vector3(0,1,0);
 const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
 function winTex(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#8b8f94';x.fillRect(0,0,64,64);x.fillStyle='#2b3a48';
   for(let i=0;i<4;i++)for(let j=0;j<4;j++)x.fillRect(j*16+3,i*16+3,10,9);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t;}
 const MID=[[14,32,14,0xb9b4aa],[12,20,16,0xa9b2ba],[18,46,14,0xc2b8a6]],TALL=[[16,110,16,0x9fb3c4],[14,75,14,0xb4b8bd],[20,60,18,0xa7a39a]];
 const shared={};const get=(k,f)=>shared[k]??=f();
 export class Scenery{
-  constructor(world,track,route,avoid=[]){this.world=world;this.track=track;this.route=route;this.avoid=avoid;   // avoid：{x,z,r} 圓形禁建區（支線、車廠、另一條線）
+  constructor(world,track,route,avoid=[]){this.world=world;this.track=track;this.route=route;this.avoid=avoid;this.RAD=1700;   // avoid：{x,z,r} 圓形禁建區（支線、車廠、另一條線）
     this.chunks=new Map();this.WT=winTex();}
   theme(s){let bi=0,bd=1e9;this.track.centers.forEach((c,i)=>{const d=Math.abs(c-s);if(d<bd){bd=d;bi=i;}});return bi;}
   update(s,s2=s){   // 玩家列車與觀看者（鏡頭）附近的分塊都保留
-    const kmax=Math.floor(this.track.length/CH),rg=x=>[Math.floor((x-RAD)/CH),Math.floor((x+RAD)/CH)],R=[rg(s),rg(s2)];
+    const kmax=Math.floor(this.track.length/CH),rg=x=>[Math.floor((x-this.RAD)/CH),Math.floor((x+this.RAD)/CH)],R=[rg(s),rg(s2)];
     for(const [k0,k1] of R)for(let k=Math.max(0,k0);k<=Math.min(k1,kmax);k++)if(!this.chunks.has(k))this.chunks.set(k,this.build(k));
     for(const [k,g] of this.chunks)if(!R.some(([k0,k1])=>k>=k0-1&&k<=k1+1)){this.world.scene.remove(g);g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.own)o.geometry.dispose();});this.chunks.delete(k);}}
   build(k){

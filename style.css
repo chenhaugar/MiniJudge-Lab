@@ -26,3 +26,8 @@ body[data-mode=driver] #help .hs.driver,body[data-mode=passenger] #help .hs.pass
 body[data-mode=driver] #help .hs.spectator{display:block}
 #ttbtn{right:130px;bottom:12px;cursor:pointer;font:inherit;font-size:13px;color:#dbe7f0;z-index:15}#tt{right:12px;bottom:54px;max-width:420px;font-size:13px;line-height:1.7;z-index:15}#menu .row.two{flex-wrap:wrap}
 body[data-mode=spectator] .drv,body[data-mode=spectator] #hud .mid,body[data-mode=spectator] #hud .right{display:none}
+#ccbtn{right:215px;bottom:12px;cursor:pointer;font:inherit;font-size:13px;color:#dbe7f0;z-index:15}
+#cc{left:50%;top:56px;transform:translateX(-50%);width:min(940px,94vw);max-height:76vh;overflow:auto;font-size:12px;z-index:16}
+#cc table{border-collapse:collapse;width:100%}#cc td,#cc th{padding:2px 6px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left;white-space:nowrap}
+#cc button{font:inherit;font-size:11px;padding:1px 6px;margin-right:3px;background:#1b2630;color:#dbe7f0;border:1px solid rgba(255,255,255,.25);border-radius:4px;cursor:pointer}
+#cc .pl td{background:rgba(42,127,208,.18)}#ccfac{margin-top:6px}#ccmsg{color:#ffd34a}
